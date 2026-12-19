@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import '@mana/ui-kit/tokens.css';
+@source '../node_modules/@mana/ui-kit/src/**/*.{ts,tsx}';
+

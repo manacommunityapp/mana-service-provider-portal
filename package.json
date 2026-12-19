@@ -1,0 +1,30 @@
+{
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "name": "@mana/service-provider-portal",
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.1",
+    "vite": "^8.2.0",
+    "@types/react": "^19.2.14",
+    "@tailwindcss/vite": "^4.2.4",
+    "tailwindcss": "^4.2.4",
+    "typescript": "~6.0.2",
+    "@types/react-dom": "^19.2.3"
+  },
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "react-dom": "^19.2.5",
+    "@mana/types": "^0.1.0",
+    "@mana/api-sdk": "^0.1.0",
+    "@mana/config": "^0.1.0",
+    "react": "^19.2.5",
+    "@mana/ui-kit": "^0.1.0",
+    "@mana/auth-sdk": "^0.1.0"
+  }
+}
