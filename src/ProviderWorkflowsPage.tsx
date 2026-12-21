@@ -5,6 +5,7 @@ import { api } from './lib/api';
 
 const providerApi = createServiceProviderApi(api);
 type View = 'requests' | 'work-orders';
+type ProgressDraft = { checklistItems: string; materialsUsed: string; scheduledStart: string; scheduledEnd: string };
 const nextStates: Record<string, string[]> = {
   CREATED: ['SCHEDULED', 'CANCELLED'],
   SCHEDULED: ['EN_ROUTE', 'CANCELLED'],
@@ -20,6 +21,7 @@ function dateLabel(value?: string | null) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
+function localDateTimeInput(value?: string | null) { return value ? value.slice(0, 16) : ''; }
 
 export default function ProviderWorkflowsPage({ view, allowed, communityId }: { view: View; allowed: boolean; communityId?: number }) {
   const [requests, setRequests] = useState<ServiceProviderRequestSummary[]>([]);
@@ -27,6 +29,7 @@ export default function ProviderWorkflowsPage({ view, allowed, communityId }: { 
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
+  const [progress, setProgress] = useState<Record<number, ProgressDraft>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -65,6 +68,27 @@ export default function ProviderWorkflowsPage({ view, allowed, communityId }: { 
     finally { setBusyId(null); }
   }
 
+  async function saveProgress(order: ProviderWorkOrderSummary) {
+    const draft = progress[order.id] ?? {
+      checklistItems: order.checklistItems ?? '',
+      materialsUsed: order.materialsUsed ?? '',
+      scheduledStart: localDateTimeInput(order.scheduledStart),
+      scheduledEnd: localDateTimeInput(order.scheduledEnd),
+    };
+    setBusyId(order.id); setError(''); setNotice('');
+    try {
+      await providerApi.updateWorkOrderProgress(order.id, {
+        checklistItems: draft.checklistItems,
+        materialsUsed: draft.materialsUsed,
+        scheduledStart: draft.scheduledStart || undefined,
+        scheduledEnd: draft.scheduledEnd || undefined,
+      });
+      setNotice(`Progress details for work order #${order.id} were saved.`);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save work-order progress.'); }
+    finally { setBusyId(null); }
+  }
+
   const title = view === 'requests' ? 'Assigned service requests' : 'Work orders';
   if (!allowed) return <Card><CardContent className="p-6"><PageHeader title={title} description="Your account is missing the permission required to view this provider workflow." /></CardContent></Card>;
 
@@ -83,6 +107,25 @@ export default function ProviderWorkflowsPage({ view, allowed, communityId }: { 
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Work order #{order.id}</h2><p className="text-sm text-slate-600">Service request #{order.serviceRequestId} · {dateLabel(order.scheduledStart)}</p></div><Badge variant={order.status === 'COMPLETED' ? 'success' : order.status === 'CANCELLED' ? 'danger' : 'warning'}>{readable(order.status)}</Badge></div>
       <div className="grid gap-2 text-xs text-slate-500 sm:grid-cols-3"><p>Started: {dateLabel(order.actualStart)}</p><p>Finished: {dateLabel(order.actualEnd)}</p><p>Resident sign-off: {order.residentSignoff ? 'Recorded' : 'Pending'}</p></div>
       {order.notes ? <p className="text-sm text-slate-600">{order.notes}</p> : null}
+      {order.status !== 'COMPLETED' && order.status !== 'CANCELLED' ? (() => {
+        const draft = progress[order.id] ?? {
+          checklistItems: order.checklistItems ?? '',
+          materialsUsed: order.materialsUsed ?? '',
+          scheduledStart: localDateTimeInput(order.scheduledStart),
+          scheduledEnd: localDateTimeInput(order.scheduledEnd),
+        };
+        const updateDraft = (field: keyof ProgressDraft, value: string) => setProgress((current) => ({ ...current, [order.id]: { ...draft, [field]: value } }));
+        return <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <h3 className="text-sm font-semibold">Schedule and job details</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-xs text-slate-600">Scheduled start<Input aria-label={`Work order ${order.id} scheduled start`} type="datetime-local" value={draft.scheduledStart} onChange={(event) => updateDraft('scheduledStart', event.target.value)} /></label>
+            <label className="space-y-1 text-xs text-slate-600">Scheduled end<Input aria-label={`Work order ${order.id} scheduled end`} type="datetime-local" value={draft.scheduledEnd} onChange={(event) => updateDraft('scheduledEnd', event.target.value)} /></label>
+            <label className="space-y-1 text-xs text-slate-600">Checklist items<Input aria-label={`Work order ${order.id} checklist items`} value={draft.checklistItems} onChange={(event) => updateDraft('checklistItems', event.target.value)} placeholder="Checklist or tasks" /></label>
+            <label className="space-y-1 text-xs text-slate-600">Materials used<Input aria-label={`Work order ${order.id} materials used`} value={draft.materialsUsed} onChange={(event) => updateDraft('materialsUsed', event.target.value)} placeholder="Materials or parts" /></label>
+          </div>
+          <Button size="sm" variant="outline" disabled={busyId === order.id} onClick={() => void saveProgress(order)}>{busyId === order.id ? 'Saving…' : 'Save progress details'}</Button>
+        </div>;
+      })() : null}
       {(nextStates[order.status] ?? []).length ? <div className="space-y-2"><Input aria-label={`Work order ${order.id} update note`} placeholder="Progress note (optional)" value={notes[order.id] ?? ''} onChange={(event) => setNotes((previous) => ({ ...previous, [order.id]: event.target.value }))} /><div className="flex flex-wrap gap-2">{nextStates[order.status].map((status) => <Button key={status} size="sm" variant={status === 'CANCELLED' ? 'outline' : 'primary'} disabled={busyId === order.id} onClick={() => void transition(order, status)}>{readable(status)}</Button>)}</div></div> : <p className="text-sm text-slate-500">No further provider status transitions are available.</p>}
     </CardContent></Card>)}</div>}
   </div>;
