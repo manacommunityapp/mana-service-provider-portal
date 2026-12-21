@@ -1,1 +1,1 @@
-{"extends":"@mana/config/tsconfig.base.json","compilerOptions":{"types":["vite/client"]},"include":["src","vite.config.ts"]}
+{"extends":"@manacommunityapp/config/tsconfig.base.json","compilerOptions":{"types":["vite/client"]},"include":["src"]}
