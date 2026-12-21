@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 22
       - name: Install portal dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build portal

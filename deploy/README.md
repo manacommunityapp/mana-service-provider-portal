@@ -5,9 +5,9 @@ the repository's GitHub token and produces the `portal-dist` artifact.
 Grant this repository read access to each private package and publish the
 shared package versions required by package.json before running it.
 
-The current workflow uses pnpm without a frozen lockfile for the first
-registry-backed install. Commit the generated standalone pnpm-lock.yaml after
-the initial successful install and change CI to `--frozen-lockfile`.
+The workflow uses the committed standalone pnpm-lock.yaml with
+`--frozen-lockfile`. The deployment artifact also contains that lockfile
+for release traceability.
 
 Deploy the contents of `dist/` to the static document root
 `/usr/share/nginx/html`. Supply the backend origin as
