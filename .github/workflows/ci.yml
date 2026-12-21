@@ -34,5 +34,6 @@ jobs:
           path: |
             dist/
             deploy/nginx.conf.template
+            pnpm-lock.yaml
           if-no-files-found: error
           retention-days: 14
