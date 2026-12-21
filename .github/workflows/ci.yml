@@ -1,0 +1,39 @@
+name: Portal build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install portal dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build portal
+        run: pnpm run build
+        env:
+          VITE_API_BASE_URL: /api
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-dist
+          path: |
+            dist/
+            deploy/nginx.conf.template
+            pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 14
