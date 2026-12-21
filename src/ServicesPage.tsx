@@ -35,7 +35,7 @@ export default function ServicesPage({ communityId, canViewCatalog }: { communit
     setLoading(true); setError('');
     try {
       const profiles = await providerApi.getMyProfiles();
-      const selected = profiles.find((item) => communityId != null && item.communityId === communityId) ?? profiles[0] ?? null;
+      const selected = profiles.find((item) => communityId == null ? item.communityId == null : item.communityId === communityId) ?? null;
       setProfile(selected);
       if (selected) setOfferings(await providerApi.getMyOfferings(selected.communityId ?? communityId));
       else setOfferings([]);
@@ -78,7 +78,7 @@ export default function ServicesPage({ communityId, canViewCatalog }: { communit
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
     try {
-      const created = await providerApi.registerProfile({ providerType: registerType, businessName: registerName.trim() || undefined, phone: registerPhone.trim() || undefined, bio: registerBio.trim() || undefined });
+      const created = await providerApi.registerProfile({ providerType: registerType, communityId, businessName: registerName.trim() || undefined, phone: registerPhone.trim() || undefined, bio: registerBio.trim() || undefined });
       setProfile(created); setNotice('Provider profile submitted. Offerings can be published after verification.'); await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not submit the provider profile.'); }
     finally { setSaving(false); }

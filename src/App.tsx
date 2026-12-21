@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { createAuthApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
@@ -12,6 +12,7 @@ const portalName = 'Mana Service Provider Portal';
 const portalId = 'service-provider' as const;
 const workspaceLabel = 'service-provider workspace';
 const auth = createAuthApi(api);
+const providerApi = createServiceProviderApi(api);
 const accessRule = getPortalAccessRule(portalId);
 const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'overview', label: 'Overview', href: '/' },
@@ -25,8 +26,6 @@ type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'rea
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 
 function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
-  const pathname = window.location.pathname;
-  const activeItemId = pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : 'overview';
   return (
     <PortalAccessProvider
       portal={portalId}
@@ -35,31 +34,103 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying workspace access" /></main>}
       denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="p-6"><PageHeader title="Workspace unavailable" description={decision.message} /></CardContent></Card></main>}
     >
-      <AppShell
-        brand={<span className="font-bold text-emerald-700">Mana</span>}
-        portalName={portalName}
-        activeItemId={activeItemId}
-        navGroups={navGroups}
-        headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
-      >
-        {activeItemId === 'services' ? <ServicesPage communityId={user.communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} /> : activeItemId === 'requests' ? <ProviderWorkflowsPage view="requests" communityId={user.communityId} allowed={user.permissions?.includes('View Service Requests') ?? false} /> : activeItemId === 'work-orders' ? <ProviderWorkflowsPage view="work-orders" communityId={user.communityId} allowed={user.permissions?.includes('View Work Orders') ?? false} /> : <>
-          <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Account" value={user.fullName || user.email || user.userId} />
-            <StatCard label="Workspace" value={workspaceLabel} />
-            <StatCard label="Authentication" value="Verified session" />
-            <StatCard label="Provider workflows" value="Requests and work orders" />
-          </div>
-          <Card className="mt-6"><CardContent className="space-y-2 p-6">
-            <h2 className="font-semibold">Provider workspace</h2>
-            <p className="text-sm text-slate-600">Assigned requests and work orders are loaded from the authenticated provider account. The backend validates ownership and work-order status transitions.</p>
-          </CardContent></Card>
-        </>}
-      </AppShell>
+      <ProviderWorkspace user={user} onLogout={onLogout} busy={busy} />
     </PortalAccessProvider>
   );
 }
 
+function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
+  const [profiles, setProfiles] = useState<ServiceProviderProfile[] | null>(null);
+  const [selected, setSelected] = useState('');
+  const storageKey = 'mana-provider-workspace:' + user.userId;
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    providerApi.getMyProfiles().then((rows) => {
+      if (!active) return;
+      setProfiles(rows);
+      let saved = '';
+      try { saved = sessionStorage.getItem(storageKey) || ''; } catch { /* workspace still works without storage */ }
+      const globalAllowed = user.communityId == null && (rows.length === 0 || (rows.length === 1 && rows[0].communityId == null));
+      const savedAllowed = saved === 'global' ? globalAllowed : Boolean(saved && (
+        (user.communityId != null && saved === String(user.communityId)) ||
+        rows.some((row) => row.communityId != null && String(row.communityId) === saved)
+      ));
+      if (savedAllowed) setSelected(saved);
+      else if (user.communityId != null) setSelected(String(user.communityId));
+      else if (rows.length === 0) setSelected('global');
+      else if (rows.length === 1) setSelected(rows[0].communityId == null ? 'global' : String(rows[0].communityId));
+    }).catch((cause: unknown) => { if (active) setError(errorMessage(cause)); });
+    return () => { active = false; };
+  }, [storageKey, user.communityId]);
+
+  const pathname = window.location.pathname;
+  const activeItemId = pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : 'overview';
+
+  if (error) return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not load provider workspaces" description={error} /><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>;
+  if (profiles == null) return <main className="grid min-h-screen place-items-center"><Spinner label="Loading provider workspaces" /></main>;
+
+  const options = profiles.flatMap((profile) => profile.communityId == null ? [] : [{
+    value: String(profile.communityId),
+    label: profile.communityName || 'Community #' + profile.communityId,
+  }]);
+  if (user.communityId != null && !options.some((option) => option.value === String(user.communityId))) {
+    options.unshift({ value: String(user.communityId), label: user.communityName || 'Community #' + user.communityId });
+  }
+  if (user.communityId == null && (profiles.length === 0 || (profiles.length === 1 && profiles[0].communityId == null))) {
+    options.push({ value: 'global', label: 'Independent provider' });
+  }
+
+  const communityId = selected === 'global' || !selected ? undefined : Number(selected);
+  const selectedProfile = selected ? profiles.find((profile) => communityId == null ? profile.communityId == null : profile.communityId === communityId) : undefined;
+  const hasSelectedWorkspace = Boolean(selected && options.some((option) => option.value === selected));
+  const selectedLabel = options.find((option) => option.value === selected)?.label || 'Select workspace';
+
+  return (
+    <AppShell
+      brand={<span className="font-bold text-emerald-700">Mana</span>}
+      portalName={portalName}
+      activeItemId={activeItemId}
+      navGroups={navGroups}
+      headerActions={<div className="flex flex-wrap items-center gap-3">
+        <label className="text-sm">Workspace
+          <select className="ml-2 max-w-48 rounded-lg border border-slate-300 bg-white p-2" value={selected} onChange={(event) => {
+            const value = event.target.value;
+            setSelected(value);
+            try {
+              if (value) sessionStorage.setItem(storageKey, value);
+              else sessionStorage.removeItem(storageKey);
+            } catch { /* storage may be unavailable */ }
+          }}>
+            <option value="">Select workspace</option>
+            {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
+      </div>}
+    >
+      {!hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
+        activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} /> :
+        activeItemId === 'requests' || activeItemId === 'work-orders' ? selectedProfile
+          ? <ProviderWorkflowsPage key={selected + activeItemId} view={activeItemId} communityId={communityId} allowed={user.permissions?.includes(activeItemId === 'requests' ? 'View Service Requests' : 'View Work Orders') ?? false} />
+          : <Card><CardContent className="space-y-3 p-5"><PageHeader title="Provider registration required" description="Register your profile in this workspace before viewing its requests or work orders." /><a className="text-sm font-medium text-emerald-700 underline" href="/services">Open services</a></CardContent></Card>
+        : <>
+          <PageHeader title={portalName} description={selectedLabel} />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Account" value={user.fullName || user.email || user.userId} />
+            <StatCard label="Workspace" value={selectedLabel} />
+            <StatCard label="Authentication" value="Verified session" />
+            <StatCard label="Provider status" value={selectedProfile?.verificationStatus || 'Registration required'} />
+          </div>
+          <Card className="mt-6"><CardContent className="space-y-2 p-6">
+            <h2 className="font-semibold">Provider workspace</h2>
+            <p className="text-sm text-slate-600">Services, requests and work orders use the chosen provider community. Choose another registered workspace from the header.</p>
+          </CardContent></Card>
+        </>}
+    </AppShell>
+  );
+}
 export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
   const [identifier, setIdentifier] = useState('');
