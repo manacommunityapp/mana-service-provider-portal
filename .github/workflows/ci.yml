@@ -18,11 +18,13 @@ jobs:
           version: 10.28.2
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Install portal dependencies
         run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check provider pagination contracts
+        run: pnpm run test:provider
       - name: Build portal
         run: pnpm run build
         env:
