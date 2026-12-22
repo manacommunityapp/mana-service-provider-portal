@@ -148,12 +148,7 @@ export default function ProviderWorkflowsPage({ view, allowed, communityId }: { 
             <label className="space-y-1 text-xs text-slate-600">Materials used<Input aria-label={`Work order ${order.id} materials used`} value={draft.materialsUsed} onChange={(event) => updateDraft('materialsUsed', event.target.value)} placeholder="Materials or parts" /></label>
           </div>
           <Button size="sm" variant="outline" disabled={busyId !== null || loading || loadFailed} onClick={() => void saveProgress(order)}>{busyId === order.id ? 'Saving…' : 'Save progress details'}</Button>
-          {!loading && !loadFailed ? <nav aria-label="Provider list pages" className="flex flex-wrap items-center justify-between gap-3">
-      <Button variant="outline" disabled={busyId !== null || page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
-      <span className="text-sm text-slate-600">{totalElements} records · Page {totalPages ? page + 1 : 0} of {totalPages}</span>
-      <Button variant="outline" disabled={busyId !== null || page + 1 >= totalPages} onClick={() => setPage((current) => current + 1)}>Next</Button>
-    </nav> : null}
-  </div>;
+        </div>;
       })() : null}
       {(nextStates[order.status] ?? []).length ? <div className="space-y-2"><Input aria-label={`Work order ${order.id} update note`} placeholder="Progress note (optional)" value={notes[order.id] ?? ''} onChange={(event) => setNotes((previous) => ({ ...previous, [order.id]: event.target.value }))} /><div className="flex flex-wrap gap-2">{nextStates[order.status].map((status) => <Button key={status} size="sm" variant={status === 'CANCELLED' ? 'outline' : 'primary'} disabled={busyId !== null || loading || loadFailed} onClick={() => void transition(order, status)}>{readable(status)}</Button>)}</div></div> : <p className="text-sm text-slate-500">No further provider status transitions are available.</p>}
     </CardContent></Card>)}</div>}
