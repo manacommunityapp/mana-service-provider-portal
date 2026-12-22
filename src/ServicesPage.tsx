@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createServiceProviderApi, type CreateProviderOfferingRequest, type ProviderServiceOffering, type ServiceCategorySummary, type ServiceDomainSummary, type ServiceProviderProfile } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, Input, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
@@ -14,7 +14,7 @@ function flattenCategories(domains: ServiceDomainSummary[]): ServiceCategorySumm
   return result;
 }
 
-export default function ServicesPage({ communityId, canViewCatalog }: { communityId?: number; canViewCatalog: boolean }) {
+export default function ServicesPage({ communityId, canViewCatalog, onRegistered }: { communityId?: number; canViewCatalog: boolean; onRegistered(profile: ServiceProviderProfile): void }) {
   const [profile, setProfile] = useState<ServiceProviderProfile | null>(null);
   const [offerings, setOfferings] = useState<ProviderServiceOffering[]>([]);
   const [domains, setDomains] = useState<ServiceDomainSummary[]>([]);
@@ -29,23 +29,30 @@ export default function ServicesPage({ communityId, canViewCatalog }: { communit
   const [registerBio, setRegisterBio] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const generation = useRef(0);
+  const mounted = useRef(false);
+  const mutation = useRef(false);
   const categories = useMemo(() => flattenCategories(domains), [domains]);
 
   const refresh = useCallback(async () => {
+    if (!mounted.current) return;
+    const current = ++generation.current;
     setLoading(true); setError('');
     try {
       const profiles = await providerApi.getMyProfiles();
       const selected = profiles.find((item) => communityId == null ? item.communityId == null : item.communityId === communityId) ?? null;
-      setProfile(selected);
-      if (selected) setOfferings(await providerApi.getMyOfferings(selected.communityId ?? communityId));
-      else setOfferings([]);
-      if (canViewCatalog) setDomains(await providerApi.getServiceDomains());
-      else setDomains([]);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load provider services.'); }
-    finally { setLoading(false); }
+      const [nextOfferings, nextDomains] = await Promise.all([
+        selected ? providerApi.getMyOfferings(selected.communityId ?? communityId) : Promise.resolve([]),
+        canViewCatalog ? providerApi.getServiceDomains() : Promise.resolve([]),
+      ]);
+      if (!mounted.current || current !== generation.current) return;
+      setProfile(selected); setOfferings(nextOfferings); setDomains(nextDomains); setLoadFailed(false);
+    } catch (cause) { if (mounted.current && current === generation.current) { setLoadFailed(true); setError(cause instanceof Error ? cause.message : 'Could not load provider services.'); } }
+    finally { if (mounted.current && current === generation.current) setLoading(false); }
   }, [canViewCatalog, communityId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { mounted.current = true; void refresh(); return () => { mounted.current = false; ++generation.current; }; }, [refresh]);
 
   function editOffering(offering: ProviderServiceOffering) {
     setEditingId(offering.id);
@@ -57,34 +64,44 @@ export default function ServicesPage({ communityId, canViewCatalog }: { communit
   }
 
   async function saveOffering(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    event.preventDefault();
+    if (mutation.current || loadFailed || loading || profile?.verificationStatus !== 'VERIFIED' || !canViewCatalog) return;
+    mutation.current = true; setSaving(true); setError(''); setNotice('');
     try {
       const payload = buildPayload();
       if (editingId == null) await providerApi.createOffering(payload);
       else await providerApi.updateOffering(editingId, payload);
+      if (!mounted.current) return;
       setForm(blankOffering); setEditingId(null); setNotice(editingId == null ? 'Service offering created.' : 'Service offering updated.'); await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save this service offering.'); }
-    finally { setSaving(false); }
+    finally { mutation.current = false; if (mounted.current) setSaving(false); }
   }
 
   async function deleteOffering(offering: ProviderServiceOffering) {
+    if (mutation.current || loadFailed || loading || profile?.verificationStatus !== 'VERIFIED') return;
     if (!window.confirm(`Remove “${offering.title}” from your service catalog?`)) return;
+    mutation.current = true;
     setDeletingId(offering.id); setError(''); setNotice('');
     try { await providerApi.deleteOffering(offering.id); setNotice('Service offering removed.'); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not remove this offering.'); }
-    finally { setDeletingId(null); }
+    finally { mutation.current = false; if (mounted.current) setDeletingId(null); }
   }
 
   async function register(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError(''); setNotice('');
+    event.preventDefault();
+    if (mutation.current || loading || loadFailed || profile || communityId == null) return;
+    mutation.current = true; setSaving(true); setError(''); setNotice('');
     try {
       const created = await providerApi.registerProfile({ providerType: registerType, communityId, businessName: registerName.trim() || undefined, phone: registerPhone.trim() || undefined, bio: registerBio.trim() || undefined });
+      if (!mounted.current) return;
+      onRegistered(created);
       setProfile(created); setNotice('Provider profile submitted. Offerings can be published after verification.'); await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not submit the provider profile.'); }
-    finally { setSaving(false); }
+    finally { mutation.current = false; if (mounted.current) setSaving(false); }
   }
 
-  if (loading) return <Spinner label="Loading provider service catalog" />;
+  if (loading) return <div className="space-y-5"><PageHeader title="Services" description="Loading your provider workspace." /><Spinner label="Loading provider service catalog" /></div>;
+  if (loadFailed) return <div className="space-y-5"><PageHeader title="Services" description="Your provider workspace could not be loaded." /><p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div>;
   return <div className="space-y-5">
     <PageHeader title="Services" description="Manage the services attached to your provider account." actions={<Button variant="outline" onClick={() => void refresh()}>Refresh</Button>} />
     {error ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}

@@ -111,7 +111,7 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
       </div>}
     >
       {!hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
-        activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} /> :
+        activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} onRegistered={(created) => setProfiles((current) => [...(current ?? []).filter((profile) => profile.id !== created.id), created])} /> :
         activeItemId === 'requests' || activeItemId === 'work-orders' ? selectedProfile
           ? <ProviderWorkflowsPage key={selected + activeItemId} view={activeItemId} communityId={communityId} allowed={user.permissions?.includes(activeItemId === 'requests' ? 'View Service Requests' : 'View Work Orders') ?? false} />
           : <Card><CardContent className="space-y-3 p-5"><PageHeader title="Provider registration required" description="Register your profile in this workspace before viewing its requests or work orders." /><a className="text-sm font-medium text-emerald-700 underline" href="/services">Open services</a></CardContent></Card>

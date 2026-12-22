@@ -3,7 +3,8 @@
     "type-check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:provider": "node --test scripts/provider-paging.test.mjs"
   },
   "name": "@manacommunityapp/service-provider-portal",
   "devDependencies": {
