@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
@@ -168,7 +168,7 @@ export default function App() {
     <form className="space-y-4" onSubmit={handleLogin}>
       <label className="block space-y-1.5 text-sm font-medium">Email or mobile number<Input autoComplete="username" required value={identifier} onChange={(event) => setIdentifier(event.target.value)} /></label>
       <label className="block space-y-1.5 text-sm font-medium">Password<Input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
     </form>
   </CardContent></Card></main>;
