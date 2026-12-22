@@ -37,3 +37,32 @@ jobs:
             pnpm-lock.yaml
           if-no-files-found: error
           retention-days: 14
+      - name: Build and smoke-test independent portal image
+        run: |
+          set -euo pipefail
+          image="${GITHUB_REPOSITORY##*/}:$GITHUB_SHA"
+          docker build --tag "$image" --file deploy/Dockerfile .
+          if docker run --rm "$image"; then
+            echo "Container unexpectedly accepted a missing API origin." >&2
+            exit 1
+          fi
+          docker run --detach --name portal-smoke \
+            --env MANA_API_UPSTREAM=http://127.0.0.1:9000 \
+            --publish 127.0.0.1:18080:8080 "$image"
+          trap 'docker logs portal-smoke; docker rm -f portal-smoke' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
+            http://127.0.0.1:18080/ --output /tmp/portal-index.html
+          curl --fail --silent --show-error http://127.0.0.1:18080/portal-smoke/deep-link --output /tmp/portal-deep-link.html
+          cmp /tmp/portal-index.html /tmp/portal-deep-link.html
+          curl --fail --silent --show-error http://127.0.0.1:18080/version.json | jq -e '.portal and .commit'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/assets/missing.js)" = 404
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/api/portal-smoke)" = 502
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/ws/portal-smoke)" = 502
+          docker save "$image" | gzip > portal-image.tar.gz
+      - name: Upload tested portal image
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-image
+          path: portal-image.tar.gz
+          if-no-files-found: error
+          retention-days: 14

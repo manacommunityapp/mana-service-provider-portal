@@ -25,3 +25,21 @@ template preserves the original request paths for the shared API and WebSocket
 service and supports direct navigation to SPA routes. Configure the backend's
 cookie, CSRF, trusted proxy and allowed origin settings for the portal host
 before making the deployment available to users.
+
+The same CI workflow also builds and smoke-tests an independent Nginx container
+from the verified static files. It checks SPA deep links, missing asset
+responses, API and WebSocket path routing, and fails startup when the API
+origin is absent. Download the private `portal-image` artifact and load it on
+the selected deployment host:
+
+```sh
+gzip -dc portal-image.tar.gz | docker load
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e MANA_API_UPSTREAM=http://mana-api:8080 \
+  mana-service-provider-portal:<commit-sha>
+```
+
+Use the image tag printed by `docker load` and a runtime network where the
+configured API origin is reachable. Each portal must have its own deployment
+instance and TLS host. Production DNS, TLS, API and gateway configuration
+remain environment-specific.
