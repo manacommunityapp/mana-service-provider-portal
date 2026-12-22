@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@manacommunityapp/api-sdk':
-        specifier: ^0.1.0
-        version: 0.1.0(react@19.3.1)
+        specifier: ^0.1.4
+        version: 0.1.4(react@19.3.1)
       '@manacommunityapp/auth-sdk':
         specifier: ^0.1.0
         version: 0.1.0(react@19.3.1)
@@ -70,8 +70,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@manacommunityapp/api-sdk@0.1.0':
-    resolution: {integrity: sha512-1aiy3QklWkLS2SUgt6gvHDNGMwleSg4X4v+ssxuZzb4C25VUEKNNozd46cMv02NYenyF8z4hbGAbd4qybkOR+Q==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/api-sdk/0.1.0/8c03c39afcdcceecb875b303ca4ab523a2fadb7a}
+  '@manacommunityapp/api-sdk@0.1.4':
+    resolution: {integrity: sha512-JuCacy6tXne4vntcOFUxzMi02VJdy9j+iArP9GZyuBsy9+8kKoAZHYwL0pXy9P1siQK6fls0RkJiSDq/0pIs1g==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/api-sdk/0.1.4/f35eeede8dc2066faf7e7e9cc6a1a86aa99b23bb}
 
   '@manacommunityapp/auth-sdk@0.1.0':
     resolution: {integrity: sha512-yQmj7XxZ4N+okNDSWq71k4klvqCKWC0g7+l/OfIktrqvq6FPcSgIS1wgFc+/rvydQX9P7yhh+/wP4L4amnJD+Q==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/auth-sdk/0.1.0/1544df3d1c5d8371554dbf049045941bd6698453}
@@ -550,7 +550,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@manacommunityapp/api-sdk@0.1.0(react@19.3.1)':
+  '@manacommunityapp/api-sdk@0.1.4(react@19.3.1)':
     dependencies:
       '@manacommunityapp/auth-sdk': 0.1.0(react@19.3.1)
       '@manacommunityapp/types': 0.1.0
