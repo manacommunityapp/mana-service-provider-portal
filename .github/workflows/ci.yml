@@ -50,7 +50,7 @@ jobs:
             --env MANA_API_UPSTREAM=http://127.0.0.1:9000 \
             --publish 127.0.0.1:18080:8080 "$image"
           trap 'docker logs portal-smoke; docker rm -f portal-smoke' EXIT
-          curl --retry 12 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
+          curl --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 --fail --silent --show-error \
             http://127.0.0.1:18080/ --output /tmp/portal-index.html
           curl --fail --silent --show-error http://127.0.0.1:18080/portal-smoke/deep-link --output /tmp/portal-deep-link.html
           cmp /tmp/portal-index.html /tmp/portal-deep-link.html
