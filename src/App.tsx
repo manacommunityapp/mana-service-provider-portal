@@ -32,7 +32,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       subject={user}
       rule={accessRule}
       fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying workspace access" /></main>}
-      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="p-6"><PageHeader title="Workspace unavailable" description={decision.message} /></CardContent></Card></main>}
+      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} /><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <ProviderWorkspace user={user} onLogout={onLogout} busy={busy} />
     </PortalAccessProvider>
