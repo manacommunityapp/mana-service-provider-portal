@@ -6,6 +6,7 @@ import { AppShell, Button, Card, CardContent, Input, NotificationBanner, PageHea
 import { api } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
+import WorkforcePage from './WorkforcePage';
 import './index.css';
 
 const portalName = 'Mana Service Provider Portal';
@@ -18,7 +19,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'overview', label: 'Overview', href: '/' },
   { id: 'services', label: 'Services', href: '/services' },
   { id: 'requests', label: 'Requests', href: '/requests' },
-  { id: 'technicians', label: 'Technicians', disabled: true },
+  { id: 'technicians', label: 'Technicians & Workforce', href: '/workforce' },
   { id: 'work-orders', label: 'Work Orders', href: '/work-orders' },
   { id: 'invoices', label: 'Invoices', disabled: true },
 ] }];
@@ -66,7 +67,7 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
   }, [storageKey, user.communityId]);
 
   const pathname = window.location.pathname;
-  const activeItemId = pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : 'overview';
+  const activeItemId = pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : pathname === '/workforce' ? 'technicians' : 'overview';
 
   if (error) return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not load provider workspaces" description={error} /><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>;
   if (profiles == null) return <main className="grid min-h-screen place-items-center"><Spinner label="Loading provider workspaces" /></main>;
@@ -110,7 +111,7 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
         <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
       </div>}
     >
-      {!hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
+      {activeItemId === 'technicians' ? <WorkforcePage /> : !hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
         activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} onRegistered={(created) => setProfiles((current) => [...(current ?? []).filter((profile) => profile.id !== created.id), created])} /> :
         activeItemId === 'requests' || activeItemId === 'work-orders' ? selectedProfile
           ? <ProviderWorkflowsPage key={selected + activeItemId} view={activeItemId} communityId={communityId} allowed={user.permissions?.includes(activeItemId === 'requests' ? 'View Service Requests' : 'View Work Orders') ?? false} />
