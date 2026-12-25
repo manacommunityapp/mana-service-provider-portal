@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { createAnalyticsHubApi, createAuthApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Button, Card, CardContent, Input, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
@@ -14,6 +14,7 @@ const portalName = 'Mana Service Provider Portal';
 const portalId = 'service-provider' as const;
 const workspaceLabel = 'service-provider workspace';
 const auth = createAuthApi(api);
+const analyticsApi = createAnalyticsHubApi(api);
 const providerApi = createServiceProviderApi(api);
 const accessRule = getPortalAccessRule(portalId);
 const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
@@ -23,6 +24,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'technicians', label: 'Technicians & Workforce', href: '/workforce' },
   { id: 'work-orders', label: 'Work Orders', href: '/work-orders' },
   { id: 'invoices', label: 'Invoices & AMC', href: '/invoices' },
+  { id: 'analytics', label: 'Analytics Hub', href: '/analytics' },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
@@ -67,8 +69,8 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
     return () => { active = false; };
   }, [storageKey, user.communityId]);
 
-  const pathname = window.location.pathname;
-  const activeItemId = pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : pathname === '/workforce' ? 'technicians' : pathname === '/invoices' ? 'invoices' : 'overview';
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const activeItemId = pathname === '/analytics' || pathname.startsWith('/analytics/') ? 'analytics' : pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : pathname === '/workforce' ? 'technicians' : pathname === '/invoices' ? 'invoices' : 'overview';
 
   if (error) return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not load provider workspaces" description={error} /><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>;
   if (profiles == null) return <main className="grid min-h-screen place-items-center"><Spinner label="Loading provider workspaces" /></main>;
@@ -112,7 +114,7 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
         <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
       </div>}
     >
-      {activeItemId === 'technicians' ? <WorkforcePage /> : activeItemId === 'invoices' ? <ProviderBillingAmcPage providerId={selectedProfile?.id ?? user.userId} /> : !hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
+      {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Service Provider Analytics" description="Work order performance, fulfillment metrics, and personal workspace insights." /> : activeItemId === 'technicians' ? <WorkforcePage /> : activeItemId === 'invoices' ? <ProviderBillingAmcPage providerId={selectedProfile?.id ?? user.userId} /> : !hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
         activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} onRegistered={(created) => setProfiles((current) => [...(current ?? []).filter((profile) => profile.id !== created.id), created])} /> :
         activeItemId === 'requests' || activeItemId === 'work-orders' ? selectedProfile
           ? <ProviderWorkflowsPage key={selected + activeItemId} view={activeItemId} communityId={communityId} allowed={user.permissions?.includes(activeItemId === 'requests' ? 'View Service Requests' : 'View Work Orders') ?? false} />
