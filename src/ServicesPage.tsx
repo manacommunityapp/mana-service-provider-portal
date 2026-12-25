@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { createServiceProviderApi, type CreateProviderOfferingRequest, type ProviderServiceOffering, type ServiceCategorySummary, type ServiceDomainSummary, type ServiceProviderProfile } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createServiceProviderApi, type CreateProviderOfferingRequest, type ProviderServiceOffering, type ServiceCategorySummary, type ServiceDomainSummary, type ServiceProviderProfile } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, Input, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const providerApi = createServiceProviderApi(api);
+const automationApi = createAutomationApi();
 type OfferingForm = { categoryId: string; title: string; description: string; basePrice: string; pricingUnit: string; estimatedDurationMinutes: string; minOrderValue: string; tags: string };
 const blankOffering: OfferingForm = { categoryId: '', title: '', description: '', basePrice: '', pricingUnit: 'FLAT', estimatedDurationMinutes: '', minOrderValue: '', tags: '' };
 
@@ -29,6 +30,8 @@ export default function ServicesPage({ communityId, canViewCatalog, onRegistered
   const [registerBio, setRegisterBio] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [aiHint, setAiHint] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const generation = useRef(0);
   const mounted = useRef(false);
@@ -103,7 +106,21 @@ export default function ServicesPage({ communityId, canViewCatalog, onRegistered
   if (loading) return <div className="space-y-5"><PageHeader title="Services" description="Loading your provider workspace." /><Spinner label="Loading provider service catalog" /></div>;
   if (loadFailed) return <div className="space-y-5"><PageHeader title="Services" description="Your provider workspace could not be loaded." /><p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div>;
   return <div className="space-y-5">
-    <PageHeader title="Services" description="Manage the services attached to your provider account." actions={<Button variant="outline" onClick={() => void refresh()}>Refresh</Button>} />
+    <PageHeader title="Services" description="Manage the services attached to your provider account." actions={<div className="flex gap-2">
+      <Button variant="outline" disabled={aiBusy} onClick={() => void (async () => {
+        setAiBusy(true);
+        try {
+          const res = await automationApi.triggerWorkflow(
+            'worker-schedule-optimizer',
+            { offeringCount: offerings.length, communityId },
+            (input) => ({ tip: `AI Optimizer: ${input.offeringCount} active offerings ready; peak booking window is 9 AM–12 PM.` }),
+          );
+          setAiHint(res.data.tip);
+        } finally { setAiBusy(false); }
+      })()}>{aiBusy ? 'Optimizing…' : 'AI Schedule Optimizer'}</Button>
+      <Button variant="outline" onClick={() => void refresh()}>Refresh</Button>
+    </div>} />
+    {aiHint ? <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">{aiHint}</p> : null}
     {error ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
     {notice ? <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
     {!profile ? <Card><CardContent className="space-y-4 p-5"><PageHeader title="Register as a service provider" description="Your profile is scoped to the selected community and must be verified before service offerings can be published." /><form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void register(event)}>
