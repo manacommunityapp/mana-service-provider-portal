@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
@@ -94,11 +94,12 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
 
   return (
     <AppShell
-      brand={<span className="font-bold text-emerald-700">Mana</span>}
+      brand={<span className="font-bold tracking-tight text-white">Mana</span>}
       portalName={portalName}
+      sidebarVariant="brand"
       activeItemId={activeItemId}
       navGroups={navGroups}
-      headerActions={<div className="flex flex-wrap items-center gap-3">
+      headerActions={
         <label className="text-sm">Workspace
           <select className="ml-2 max-w-48 rounded-lg border border-slate-300 bg-white p-2" value={selected} onChange={(event) => {
             const value = event.target.value;
@@ -112,8 +113,17 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
             {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
-        <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
-      </div>}
+      }
+      userMenu={
+        <UserProfileMenu
+          name={user.fullName || user.email || String(user.userId)}
+          email={user.email}
+          roleLabel={user.role || 'Service Provider'}
+          contextLabel={selectedLabel}
+          onLogout={onLogout}
+          busy={busy}
+        />
+      }
     >
       {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Service Provider Analytics" description="Work order performance, fulfillment metrics, and personal workspace insights." /> : activeItemId === 'technicians' ? <WorkforcePage /> : activeItemId === 'invoices' ? <ProviderBillingAmcPage providerId={selectedProfile?.id ?? user.userId} /> : !hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
         activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} onRegistered={(created) => setProfiles((current) => [...(current ?? []).filter((profile) => profile.id !== created.id), created])} /> :
