@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAnalyticsHubApi, createAuthApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Button, Card, CardContent, Input, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
@@ -14,6 +14,7 @@ const portalName = 'Mana Service Provider Portal';
 const portalId = 'service-provider' as const;
 const workspaceLabel = 'service-provider workspace';
 const auth = createAuthApi(api);
+const myAccess = createMyAccessApi(api);
 const analyticsApi = createAnalyticsHubApi(api);
 const providerApi = createServiceProviderApi(api);
 const accessRule = getPortalAccessRule(portalId);
@@ -36,7 +37,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       subject={user}
       rule={accessRule}
       fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying workspace access" /></main>}
-      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} /><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
+      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <ProviderWorkspace user={user} onLogout={onLogout} busy={busy} />
     </PortalAccessProvider>
