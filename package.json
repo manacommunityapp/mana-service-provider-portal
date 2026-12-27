@@ -21,11 +21,11 @@
   "private": true,
   "dependencies": {
     "react-dom": "^19.2.5",
-    "@manacommunityapp/types": "^0.1.7",
-    "@manacommunityapp/api-sdk": "^0.1.19",
+    "@manacommunityapp/types": "^0.1.8",
+    "@manacommunityapp/api-sdk": "^0.1.20",
     "@manacommunityapp/config": "^0.1.2",
     "react": "^19.2.5",
-    "@manacommunityapp/ui-kit": "^0.1.15",
-    "@manacommunityapp/auth-sdk": "^0.1.4"
+    "@manacommunityapp/ui-kit": "^0.1.16",
+    "@manacommunityapp/auth-sdk": "^0.1.6"
   }
 }
