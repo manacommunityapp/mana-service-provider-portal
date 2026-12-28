@@ -12,8 +12,8 @@ importers:
         specifier: ^0.1.22
         version: 0.1.22(react@19.3.1)
       '@manacommunityapp/auth-sdk':
-        specifier: ^0.1.6
-        version: 0.1.6(react@19.3.1)
+        specifier: ^0.1.7
+        version: 0.1.7(react@19.3.1)
       '@manacommunityapp/config':
         specifier: ^0.1.2
         version: 0.1.2(@tailwindcss/vite@4.3.5(vite@8.4.5(jiti@2.7.0)))(@vitejs/plugin-react@6.3.1(vite@8.4.5(jiti@2.7.0)))(vite@8.4.5(jiti@2.7.0))
@@ -21,8 +21,8 @@ importers:
         specifier: ^0.1.8
         version: 0.1.8
       '@manacommunityapp/ui-kit':
-        specifier: ^0.1.18
-        version: 0.1.18(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.1.19
+        version: 0.1.19(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.2.5
         version: 19.3.1
@@ -73,8 +73,8 @@ packages:
   '@manacommunityapp/api-sdk@0.1.22':
     resolution: {integrity: sha512-hUoUk5BWAitAv3VfSrZEWcLYA8isw89Hmf2CfqLmQVSCkpBSsImsruaP/gdVHgcreONJ4JO6EKOcdCTz6zypPw==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/api-sdk/0.1.22/5470cf5177da989da9c1b39bc7a802c7b2b324c3}
 
-  '@manacommunityapp/auth-sdk@0.1.6':
-    resolution: {integrity: sha512-ln4kMw/X8yys4TSMhvVa1/fBb4ulgLDapSsUKK1lyPrzMOUABd3FV+bu2cxkhKZPQ1SW6Xvns58dKFtaMi+ubg==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/auth-sdk/0.1.6/5a7b5e070a3c44dc39e6fc5f69228a57f4c3a4e0}
+  '@manacommunityapp/auth-sdk@0.1.7':
+    resolution: {integrity: sha512-wKc1ilISNUvuqa4MET1s1gBiRC9H/30UyZSKAKLqRA5dkT9u6YQU8JZj+7m1pQb/5adILQcYiykBMvmtfBVdQg==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/auth-sdk/0.1.7/8d7f6c03a7bbcf4d49d0b9964e72d2549eedfa26}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
 
@@ -91,8 +91,8 @@ packages:
   '@manacommunityapp/types@0.1.8':
     resolution: {integrity: sha512-n+dExUApaupiWMH5gmH1SCMl5yqiZaj7KWu8YaLAqBK6Kbe08BACMdapC152lqgu7bXQrr5kIgdL1Hwo00frog==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/types/0.1.8/00921a4a871dd8b0a90b251487a277a3b66e844e}
 
-  '@manacommunityapp/ui-kit@0.1.18':
-    resolution: {integrity: sha512-QPuT5unu0za18xAlnux8n68m18MXYuCnp0JaspR/i+7O4xUTznwbc1rqzW1a9z8n398+rFNo2PG16E1gKobOrw==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/ui-kit/0.1.18/688c06c11df7c1506460833e405c5e75fc96a1c2}
+  '@manacommunityapp/ui-kit@0.1.19':
+    resolution: {integrity: sha512-TL86JkOFXtM4DLU2rSA4hGp6lDhjRhQ/U3/bwH2NqYEZeZsq5YtaLdf90K4EllyPhI8cyA+rV0TYcqOTe5ibbg==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/ui-kit/0.1.19/917a49a04c1b4bf578434453f8c5bdbf7e9bd832}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -555,12 +555,12 @@ snapshots:
 
   '@manacommunityapp/api-sdk@0.1.22(react@19.3.1)':
     dependencies:
-      '@manacommunityapp/auth-sdk': 0.1.6(react@19.3.1)
+      '@manacommunityapp/auth-sdk': 0.1.7(react@19.3.1)
       '@manacommunityapp/types': 0.1.8
     transitivePeerDependencies:
       - react
 
-  '@manacommunityapp/auth-sdk@0.1.6(react@19.3.1)':
+  '@manacommunityapp/auth-sdk@0.1.7(react@19.3.1)':
     dependencies:
       '@manacommunityapp/types': 0.1.8
       react: 19.3.1
@@ -576,7 +576,7 @@ snapshots:
 
   '@manacommunityapp/types@0.1.8': {}
 
-  '@manacommunityapp/ui-kit@0.1.18(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@manacommunityapp/ui-kit@0.1.19(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
