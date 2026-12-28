@@ -44,8 +44,10 @@ function textOf(row: AnyRec, ...keys: string[]): string {
 
 export default function ProviderInteriorsInstaHelpPage({
   initialTab = 'interiors',
+  hasProviderProfile = true,
 }: {
   initialTab?: ProviderExtTab;
+  hasProviderProfile?: boolean;
 }) {
   const [tab, setTab] = useState<ProviderExtTab>(initialTab);
   const [leads, setLeads] = useState<AnyRec[]>([]);
@@ -66,20 +68,31 @@ export default function ProviderInteriorsInstaHelpPage({
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [lRes, svRes, crRes, ihRes, rqRes] = await Promise.allSettled([
-      api.get<unknown>('/service-platform/interiors/providers/me/leads'),
-      api.get<unknown>('/service-platform/interiors/providers/me/site-visits'),
-      api.get<unknown>('/service-platform/interiors/providers/me/credentials'),
+    const [ihRes, rqRes, ...providerRes] = await Promise.allSettled([
       api.get<unknown>('/v1/insta-help/bookings/my'),
       api.get<unknown>('/v1/home-services/requirements'),
+      ...(hasProviderProfile
+        ? [
+            api.get<unknown>('/service-platform/interiors/providers/me/leads'),
+            api.get<unknown>('/service-platform/interiors/providers/me/site-visits'),
+            api.get<unknown>('/service-platform/interiors/providers/me/credentials'),
+          ]
+        : []),
     ]);
-    if (lRes.status === 'fulfilled') setLeads(asList(lRes.value));
-    if (svRes.status === 'fulfilled') setSiteVisits(asList(svRes.value));
-    if (crRes.status === 'fulfilled') setCredentials(asList(crRes.value));
     if (ihRes.status === 'fulfilled') setInstaBookings(asList(ihRes.value));
     if (rqRes.status === 'fulfilled') setRequirements(asList(rqRes.value));
+    if (hasProviderProfile) {
+      const [lRes, svRes, crRes] = providerRes;
+      if (lRes?.status === 'fulfilled') setLeads(asList(lRes.value));
+      if (svRes?.status === 'fulfilled') setSiteVisits(asList(svRes.value));
+      if (crRes?.status === 'fulfilled') setCredentials(asList(crRes.value));
+    } else {
+      setLeads([]);
+      setSiteVisits([]);
+      setCredentials([]);
+    }
     setLoading(false);
-  }, []);
+  }, [hasProviderProfile]);
 
   useEffect(() => {
     void loadAll();
@@ -164,6 +177,13 @@ export default function ProviderInteriorsInstaHelpPage({
       ) : null}
 
       {!loading && tab === 'interiors' ? (
+        !hasProviderProfile ? (
+          <Card>
+            <CardContent className="space-y-2 p-6">
+              <EmptyState title="Provider registration required" description="Register your service provider profile in Services to receive interior leads, manage site visits, and submit credentials." />
+            </CardContent>
+          </Card>
+        ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader><CardTitle>Project Leads ({leads.length})</CardTitle></CardHeader>
@@ -216,6 +236,7 @@ export default function ProviderInteriorsInstaHelpPage({
             </CardContent>
           </Card>
         </div>
+        )
       ) : null}
 
       {!loading && tab === 'insta-help' ? (

@@ -14,7 +14,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function ProviderBillingAmcPage({ providerId }: { providerId: number | string }) {
+export default function ProviderBillingAmcPage({ providerId, hasProviderProfile = true }: { providerId: number | string; hasProviderProfile?: boolean }) {
   const [tab, setTab] = useState<ProviderTab>('invoices');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,22 +36,23 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await Promise.allSettled([
-        ext.listVendorGstInvoices(),
+      const [payRes, amcRes, matRes, woRes, invRes] = await Promise.allSettled([
         ext.listVendorPayments(),
         ext.listProviderAmcPlans(providerId),
         ext.listProviderMaterials(providerId),
         ext.listVendorWorkOrders(),
+        ...(hasProviderProfile ? [ext.listVendorGstInvoices()] : []),
       ]);
-      if (res[0].status === 'fulfilled') setInvoices(res[0].value);
-      if (res[1].status === 'fulfilled') setPayments(res[1].value);
-      if (res[2].status === 'fulfilled') setAmcPlans(res[2].value);
-      if (res[3].status === 'fulfilled') setMaterials(res[3].value);
-      if (res[4].status === 'fulfilled') setWorkOrders(res[4].value);
+      if (payRes.status === 'fulfilled') setPayments(payRes.value);
+      if (amcRes.status === 'fulfilled') setAmcPlans(amcRes.value);
+      if (matRes.status === 'fulfilled') setMaterials(matRes.value);
+      if (woRes.status === 'fulfilled') setWorkOrders(woRes.value);
+      if (invRes?.status === 'fulfilled') setInvoices(invRes.value);
+      else if (!hasProviderProfile) setInvoices([]);
     } finally {
       setLoading(false);
     }
-  }, [providerId]);
+  }, [hasProviderProfile, providerId]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
 
