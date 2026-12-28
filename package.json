@@ -25,7 +25,7 @@
     "@manacommunityapp/api-sdk": "^0.1.20",
     "@manacommunityapp/config": "^0.1.2",
     "react": "^19.2.5",
-    "@manacommunityapp/ui-kit": "^0.1.16",
+    "@manacommunityapp/ui-kit": "^0.1.17",
     "@manacommunityapp/auth-sdk": "^0.1.6"
   }
 }

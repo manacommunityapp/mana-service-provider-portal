@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
 import { AppShell, AuthPanel, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
-import { api } from './lib/api';
+import { api, onUnauthorized } from './lib/api';
 import ProviderWorkflowsPage from './ProviderWorkflowsPage';
 import ServicesPage from './ServicesPage';
 import WorkforcePage from './WorkforcePage';
@@ -151,10 +151,23 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
 }
 export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
+  const [sessionNotice, setSessionNotice] = useState('');
+  const sessionStatusRef = useRef<Session['status']>('loading');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => {
+    sessionStatusRef.current = session.status;
+  }, [session.status]);
+  useEffect(() => {
+    return onUnauthorized(() => {
+      if (sessionStatusRef.current !== 'ready') return;
+      sessionStatusRef.current = 'signed-out';
+      setSessionNotice('Your session expired. Please sign in again.');
+      setSession({ status: 'signed-out' });
+    });
+  }, []);
   useEffect(() => {
     let active = true;
     auth.getMe().then((user) => { if (active) setSession({ status: 'ready', user }); })
@@ -177,6 +190,7 @@ export default function App() {
   async function handleLogout() {
     setBusy(true);
     try { await auth.logout(); } catch { /* clear the local view if the server session expired */ }
+    setSessionNotice('');
     setSession({ status: 'signed-out' }); setBusy(false);
   }
   if (session.status === 'loading') return <main className="grid min-h-screen place-items-center"><Spinner label="Checking your Mana session" /></main>;
@@ -186,7 +200,11 @@ export default function App() {
       description={`Use your Mana account to open the ${workspaceLabel}.`}
       auth={auth}
       signUpNote="New accounts start as standard Mana members. After signing in, submit an access request or ask your administrator for service provider access."
-      onAuthenticated={async () => { setSession({ status: 'ready', user: await auth.getMe() }); }}
+      notice={sessionNotice || undefined}
+      onAuthenticated={async () => {
+        setSessionNotice('');
+        setSession({ status: 'ready', user: await auth.getMe() });
+      }}
     />
   );
   return <Workspace user={session.user} onLogout={() => void handleLogout()} busy={busy} />;
