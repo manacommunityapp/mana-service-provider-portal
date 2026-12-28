@@ -36,17 +36,17 @@ export default function ProviderBillingAmcPage({ providerId, hasProviderProfile 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [payRes, amcRes, matRes, woRes, invRes] = await Promise.allSettled([
-        ext.listVendorPayments(),
+      const [amcRes, matRes, payRes, woRes, invRes] = await Promise.allSettled([
         ext.listProviderAmcPlans(providerId),
         ext.listProviderMaterials(providerId),
-        ext.listVendorWorkOrders(),
-        ...(hasProviderProfile ? [ext.listVendorGstInvoices()] : []),
+        ...(hasProviderProfile ? [ext.listVendorPayments(), ext.listVendorWorkOrders(), ext.listVendorGstInvoices()] : []),
       ]);
-      if (payRes.status === 'fulfilled') setPayments(payRes.value);
       if (amcRes.status === 'fulfilled') setAmcPlans(amcRes.value);
       if (matRes.status === 'fulfilled') setMaterials(matRes.value);
-      if (woRes.status === 'fulfilled') setWorkOrders(woRes.value);
+      if (payRes?.status === 'fulfilled') setPayments(payRes.value);
+      else if (!hasProviderProfile) setPayments([]);
+      if (woRes?.status === 'fulfilled') setWorkOrders(woRes.value);
+      else if (!hasProviderProfile) setWorkOrders([]);
       if (invRes?.status === 'fulfilled') setInvoices(invRes.value);
       else if (!hasProviderProfile) setInvoices([]);
     } finally {
