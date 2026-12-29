@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
@@ -74,6 +74,23 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
   }, [storageKey, user.communityId]);
 
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const sync = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  function navigate(item: { href?: string }) {
+    if (!item.href) return;
+    window.history.pushState(null, '', item.href);
+    setPathname(item.href);
+    window.scrollTo(0, 0);
+  }
+  // A plain click changes the page in place; opening a link in a new tab still works.
+  function followLink(event: MouseEvent, href: string) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate({ href });
+  }
   const activeItemId = pathname === '/analytics' || pathname.startsWith('/analytics/') ? 'analytics' : pathname === '/services' ? 'services' : pathname === '/requests' ? 'requests' : pathname === '/work-orders' ? 'work-orders' : pathname.startsWith('/interiors') ? 'interiors' : pathname === '/insta-help' ? 'insta-help' : pathname === '/workforce' ? 'technicians' : pathname === '/invoices' ? 'invoices' : 'overview';
 
   if (error) return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not load provider workspaces" description={error} /><Button variant="outline" onClick={() => window.location.reload()}>Retry</Button><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>;
@@ -95,12 +112,15 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
   const hasSelectedWorkspace = Boolean(selected && options.some((option) => option.value === selected));
   const selectedLabel = options.find((option) => option.value === selected)?.label || 'Select workspace';
 
+  const registrationRequired = <Card><CardContent className="space-y-3 p-5"><PageHeader title="Provider registration required" description="Register your profile in this workspace before viewing its requests, work orders, invoices or plans." /><a className="text-sm font-medium text-emerald-700 underline" href="/services" onClick={(event) => followLink(event, '/services')}>Open services</a></CardContent></Card>;
+
   return (
     <AppShell
       brand={<span className="font-bold tracking-tight text-white">Mana</span>}
       portalName={portalName}
       sidebarVariant="brand"
       activeItemId={activeItemId}
+      onNavigate={navigate}
       navGroups={navGroups}
       headerActions={
         <label className="text-sm">Workspace
@@ -128,11 +148,12 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
         />
       }
     >
-      {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Service Provider Analytics" description="Work order performance, fulfillment metrics, and personal workspace insights." /> : activeItemId === 'technicians' ? <WorkforcePage /> : activeItemId === 'interiors' ? <ProviderInteriorsInstaHelpPage initialTab="interiors" hasProviderProfile={Boolean(selectedProfile)} /> : activeItemId === 'insta-help' ? <ProviderInteriorsInstaHelpPage initialTab="insta-help" hasProviderProfile={Boolean(selectedProfile)} /> : activeItemId === 'invoices' ? <ProviderBillingAmcPage providerId={selectedProfile?.id ?? user.userId} hasProviderProfile={Boolean(selectedProfile)} /> : !hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
+      <Fragment key={activeItemId}>
+      {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => setPathname(href)} title="Service Provider Analytics" description="Work order performance, fulfillment metrics, and personal workspace insights." /> : activeItemId === 'technicians' ? <WorkforcePage /> : activeItemId === 'interiors' ? <ProviderInteriorsInstaHelpPage initialTab="interiors" hasProviderProfile={Boolean(selectedProfile)} /> : activeItemId === 'insta-help' ? <ProviderInteriorsInstaHelpPage initialTab="insta-help" hasProviderProfile={Boolean(selectedProfile)} /> : activeItemId === 'invoices' ? selectedProfile ? <ProviderBillingAmcPage key={selectedProfile.id} providerId={selectedProfile.id} /> : registrationRequired : !hasSelectedWorkspace ? <PageHeader title="Select a provider workspace" description="Choose one of your registered community workspaces to continue." /> :
         activeItemId === 'services' ? <ServicesPage key={selected} communityId={communityId} canViewCatalog={user.permissions?.includes('View Service Catalog') ?? false} onRegistered={(created) => setProfiles((current) => [...(current ?? []).filter((profile) => profile.id !== created.id), created])} /> :
         activeItemId === 'requests' || activeItemId === 'work-orders' ? selectedProfile
           ? <ProviderWorkflowsPage key={selected + activeItemId} view={activeItemId} communityId={communityId} allowed={user.permissions?.includes(activeItemId === 'requests' ? 'View Service Requests' : 'View Work Orders') ?? false} />
-          : <Card><CardContent className="space-y-3 p-5"><PageHeader title="Provider registration required" description="Register your profile in this workspace before viewing its requests or work orders." /><a className="text-sm font-medium text-emerald-700 underline" href="/services">Open services</a></CardContent></Card>
+          : registrationRequired
         : <>
           <PageHeader title={portalName} description={selectedLabel} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -146,6 +167,7 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
             <p className="text-sm text-slate-600">Services, requests and work orders use the chosen provider community. Choose another registered workspace from the header.</p>
           </CardContent></Card>
         </>}
+      </Fragment>
     </AppShell>
   );
 }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 
 const ext = createPortalModulesApi(api);
 type ProviderTab = 'invoices' | 'amc-plans' | 'materials' | 'work-orders';
@@ -14,11 +16,13 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function ProviderBillingAmcPage({ providerId, hasProviderProfile = true }: { providerId: number | string; hasProviderProfile?: boolean }) {
+export default function ProviderBillingAmcPage({ providerId }: { providerId: number | string }) {
   const [tab, setTab] = useState<ProviderTab>('invoices');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+
+  const [problems, setProblems] = useState(NO_PROBLEMS);
 
   const [invoices, setInvoices] = useState<PortalRecord[]>([]);
   const [payments, setPayments] = useState<PortalRecord[]>([]);
@@ -36,23 +40,24 @@ export default function ProviderBillingAmcPage({ providerId, hasProviderProfile 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [amcRes, matRes, payRes, woRes, invRes] = await Promise.allSettled([
-        ext.listProviderAmcPlans(providerId),
-        ext.listProviderMaterials(providerId),
-        ...(hasProviderProfile ? [ext.listVendorPayments(), ext.listVendorWorkOrders(), ext.listVendorGstInvoices()] : []),
+      const loads = trackLoads();
+      const [plans, parts, paid, orders, issued] = await Promise.all([
+        loads.load('AMC plans', ext.listProviderAmcPlans(providerId), []),
+        loads.load('materials', ext.listProviderMaterials(providerId), []),
+        loads.load('settlements', ext.listVendorPayments(), []),
+        loads.load('work orders', ext.listVendorWorkOrders(), []),
+        loads.load('invoices', ext.listVendorGstInvoices(), []),
       ]);
-      if (amcRes.status === 'fulfilled') setAmcPlans(amcRes.value);
-      if (matRes.status === 'fulfilled') setMaterials(matRes.value);
-      if (payRes?.status === 'fulfilled') setPayments(payRes.value);
-      else if (!hasProviderProfile) setPayments([]);
-      if (woRes?.status === 'fulfilled') setWorkOrders(woRes.value);
-      else if (!hasProviderProfile) setWorkOrders([]);
-      if (invRes?.status === 'fulfilled') setInvoices(invRes.value);
-      else if (!hasProviderProfile) setInvoices([]);
+      setAmcPlans(plans);
+      setMaterials(parts);
+      setPayments(paid);
+      setWorkOrders(orders);
+      setInvoices(issued);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
-  }, [hasProviderProfile, providerId]);
+  }, [providerId]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
 
@@ -79,11 +84,13 @@ export default function ProviderBillingAmcPage({ providerId, hasProviderProfile 
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
 
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
+
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Invoices" value={invoices.length} />
-        <StatCard label="Settlements" value={payments.length} />
-        <StatCard label="AMC Plans" value={amcPlans.length} />
-        <StatCard label="Materials" value={materials.length} helper={`Work Orders: ${workOrders.length}`} />
+        <StatCard label="Invoices" value={countOf(problems, invoices.length, 'invoices')} />
+        <StatCard label="Settlements" value={countOf(problems, payments.length, 'settlements')} />
+        <StatCard label="AMC Plans" value={countOf(problems, amcPlans.length, 'AMC plans')} />
+        <StatCard label="Materials" value={countOf(problems, materials.length, 'materials')} helper={`Work Orders: ${countOf(problems, workOrders.length, 'work orders')}`} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -116,7 +123,7 @@ export default function ProviderBillingAmcPage({ providerId, hasProviderProfile 
           </Card>
 
           <div className="grid gap-3 md:grid-cols-2">
-            {invoices.length === 0 ? <EmptyState title="No invoices yet" description="Generated GST invoices appear here." /> : invoices.map((inv, idx) => (
+            {problems.failed.has('invoices') ? null : invoices.length === 0 ? <EmptyState title="No invoices yet" description="Generated GST invoices appear here." /> : invoices.map((inv, idx) => (
               <Card key={String(inv.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
                 <div><p className="font-semibold">{textOf(inv, 'invoiceNumber', 'customerName')}</p><p className="text-xs text-slate-500">INR {textOf(inv, 'totalAmount', 'amount')} · {textOf(inv, 'status')}</p></div>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Invoice marked paid.', () => ext.markVendorGstInvoicePaid(String(inv.id ?? idx)))}>Mark Paid</Button>
@@ -176,7 +183,7 @@ export default function ProviderBillingAmcPage({ providerId, hasProviderProfile 
 
       {!loading && tab === 'work-orders' && (
         <div className="grid gap-3 md:grid-cols-2">
-          {workOrders.length === 0 ? <EmptyState title="No vendor work orders" description="Assigned maintenance work orders appear here." /> : workOrders.map((w, idx) => (
+          {problems.failed.has('work orders') ? null : workOrders.length === 0 ? <EmptyState title="No vendor work orders" description="Assigned maintenance work orders appear here." /> : workOrders.map((w, idx) => (
             <Card key={String(w.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
               <span>{textOf(w, 'title', 'workOrderNumber')}</span>
               <Badge>{textOf(w, 'status')}</Badge>
