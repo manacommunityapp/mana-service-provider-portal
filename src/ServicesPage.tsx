@@ -110,12 +110,11 @@ export default function ServicesPage({ communityId, canViewCatalog, onRegistered
       <Button variant="outline" disabled={aiBusy} onClick={() => void (async () => {
         setAiBusy(true);
         try {
-          const res = await automationApi.triggerWorkflow(
+          const res = await automationApi.triggerWorkflow<object, { tip: string }>(
             'worker-schedule-optimizer',
             { offeringCount: offerings.length, communityId },
-            (input) => ({ tip: `AI Optimizer: ${input.offeringCount} active offerings ready; peak booking window is 9 AM–12 PM.` }),
           );
-          setAiHint(res.data.tip);
+          setAiHint(res.status === 'success' ? res.data.tip : 'The AI schedule optimizer is not available right now, so there is no suggestion.');
         } finally { setAiBusy(false); }
       })()}>{aiBusy ? 'Optimizing…' : 'AI Schedule Optimizer'}</Button>
       <Button variant="outline" onClick={() => void refresh()}>Refresh</Button>
