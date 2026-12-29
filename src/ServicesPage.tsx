@@ -95,7 +95,8 @@ export default function ServicesPage({ communityId, canViewCatalog, onRegistered
     if (mutation.current || loading || loadFailed || profile || communityId == null) return;
     mutation.current = true; setSaving(true); setError(''); setNotice('');
     try {
-      const created = await providerApi.registerProfile({ providerType: registerType, communityId, businessName: registerName.trim() || undefined, phone: registerPhone.trim() || undefined, bio: registerBio.trim() || undefined });
+      // The backend refuses a profile without a portfolio, so a new one starts with an empty list.
+      const created = await providerApi.registerProfile({ providerType: registerType, portfolio: '[]', communityId, businessName: registerName.trim() || undefined, phone: registerPhone.trim() || undefined, bio: registerBio.trim() || undefined });
       if (!mounted.current) return;
       onRegistered(created);
       setProfile(created); setNotice('Provider profile submitted. Offerings can be published after verification.'); await refresh();
