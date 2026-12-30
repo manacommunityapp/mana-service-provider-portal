@@ -1,28 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  Input,
-  NotificationBanner,
-  PageHeader,
-  Spinner,
-  StatCard,
-} from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import {
+  FeedbackBanner,
+  MaterialIcon,
+  PortalEmptyState,
+  PortalLoadingSkeleton,
+  SectionTabs,
+  StatusBadge,
+  type StatusTone,
+} from './components/PortalUi';
 
 export type ProviderExtTab = 'interiors' | 'insta-help' | 'requirements';
 type AnyRec = Record<string, unknown>;
 
-const TABS: { id: ProviderExtTab; label: string }[] = [
-  { id: 'interiors', label: 'Interiors (Leads & Visits)' },
-  { id: 'insta-help', label: 'Insta-Help Dispatch' },
-  { id: 'requirements', label: 'Open Requirements' },
-];
+const fieldClass =
+  'h-10 w-full rounded-lg border border-[#C3C6D7] bg-[#FFFFFF] px-3 text-xs text-[#131B2E] placeholder:text-[#64748B] focus:border-[#004AC6] focus:outline-none focus:ring-2 focus:ring-[#004AC6]/20';
 
 function asList(value: unknown): AnyRec[] {
   if (Array.isArray(value)) return value as AnyRec[];
@@ -40,6 +32,23 @@ function textOf(row: AnyRec, ...keys: string[]): string {
     if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
   }
   return '—';
+}
+
+function statusTone(status: string): StatusTone {
+  const upper = status.toUpperCase();
+  if (upper.includes('APPROV') || upper.includes('COMPLET') || upper.includes('CONFIRM') || upper.includes('PAID')) {
+    return 'success';
+  }
+  if (upper.includes('PROGRESS') || upper.includes('PROPOSAL') || upper.includes('SENT')) {
+    return 'info';
+  }
+  if (upper.includes('CANCEL') || upper.includes('REJECT') || upper.includes('DECLIN')) {
+    return 'error';
+  }
+  if (upper.includes('PEND') || upper.includes('ASSIGN') || upper.includes('NEW')) {
+    return 'warning';
+  }
+  return 'neutral';
 }
 
 export default function ProviderInteriorsInstaHelpPage({
@@ -125,150 +134,311 @@ export default function ProviderInteriorsInstaHelpPage({
     });
   }
 
+  const isDispatchOnly = tab === 'insta-help';
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageHeader
-          title="Interiors & Insta-Help"
-          description="Manage interior design leads, site visits, credentials, instant help bookings, and open homeowner requirements."
-        />
-        <Button size="sm" variant="outline" onClick={() => void loadAll()} disabled={loading || busy}>
-          Refresh
-        </Button>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-heading text-xl font-bold tracking-tight text-[#131B2E]">
+            {isDispatchOnly ? 'Assigned On-Demand Jobs' : 'Leads & Field Pipelines'}
+          </h2>
+          <p className="text-xs text-[#434655]">
+            {isDispatchOnly
+              ? 'Start or complete assigned Insta-Help dispatches and monitor open requirements.'
+              : 'Track interior project inquiries, scheduled site visits, studio credentials, and instant dispatch jobs.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadAll()}
+          disabled={loading || busy}
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] px-4 text-xs font-semibold text-[#131B2E] transition-colors hover:bg-[#F2F3FF] disabled:opacity-50"
+        >
+          <MaterialIcon name="refresh" className="text-[18px]" />
+          <span>{isDispatchOnly ? 'Refresh Dispatch' : 'Refresh'}</span>
+        </button>
       </div>
 
       {notice ? (
-        <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>
+        <FeedbackBanner variant={notice.variant} onDismiss={() => setNotice(null)}>
           {notice.text}
-        </NotificationBanner>
+        </FeedbackBanner>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Interior leads" value={loading ? '…' : String(leads.length)} />
-        <StatCard label="Site visits" value={loading ? '…' : String(siteVisits.length)} />
-        <StatCard label="Insta-Help jobs" value={loading ? '…' : String(instaBookings.length)} />
-        <StatCard label="Open requirements" value={loading ? '…' : String(requirements.length)} />
-      </div>
+      {/* 4 Summary Count Cards */}
+      <section aria-label="Pipeline counts" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <article className="flex flex-col justify-between gap-2 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs">
+          <span className="text-xs font-medium text-[#434655]">Interior Leads</span>
+          <span className="font-heading text-base font-bold text-[#131B2E] tabular-nums">
+            {loading ? '…' : String(leads.length)}
+          </span>
+        </article>
+        <article className="flex flex-col justify-between gap-2 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs">
+          <span className="text-xs font-medium text-[#434655]">Site Visits</span>
+          <span className="font-heading text-base font-bold text-[#131B2E] tabular-nums">
+            {loading ? '…' : String(siteVisits.length)}
+          </span>
+        </article>
+        <article className="flex flex-col justify-between gap-2 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs">
+          <span className="text-xs font-medium text-[#434655]">Insta-Help Jobs</span>
+          <span className="font-heading text-base font-bold text-[#131B2E] tabular-nums">
+            {loading ? '…' : String(instaBookings.length)}
+          </span>
+        </article>
+        <article className="flex flex-col justify-between gap-2 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs">
+          <span className="text-xs font-medium text-[#434655]">Open Requirements</span>
+          <span className="font-heading text-base font-bold text-[#131B2E] tabular-nums">
+            {loading ? '…' : String(requirements.length)}
+          </span>
+        </article>
+      </section>
 
-      <div role="tablist" aria-label="Interiors and Insta-Help sections" className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
-        {TABS.map((item) => {
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(item.id)}
-              className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                active
-                  ? 'bg-[var(--primary)] text-white shadow-xs'
-                  : 'border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <SectionTabs
+        label="Interiors and Insta-Help sections"
+        activeTab={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'interiors', label: 'Interiors', count: leads.length + siteVisits.length },
+          { id: 'insta-help', label: 'Insta-Help Dispatch', count: instaBookings.length },
+          { id: 'requirements', label: 'Open Requirements', count: requirements.length },
+        ]}
+      />
 
-      {loading ? (
-        <Card><CardContent className="grid min-h-36 place-items-center p-6"><Spinner label="Loading leads and bookings" /></CardContent></Card>
-      ) : null}
+      {loading ? <PortalLoadingSkeleton label="Loading leads and bookings" cards={2} /> : null}
 
       {!loading && tab === 'interiors' ? (
         !hasProviderProfile ? (
-          <Card>
-            <CardContent className="space-y-2 p-6">
-              <EmptyState title="Provider registration required" description="Register your service provider profile in Services to receive interior leads, manage site visits, and submit credentials." />
-            </CardContent>
-          </Card>
+          <PortalEmptyState
+            icon="architecture"
+            title="Provider registration required"
+            description="Register your service provider profile in Services to receive interior leads, manage site visits, and submit credentials."
+          />
         ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle>Project Leads ({leads.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {leads.length === 0 ? (
-                <EmptyState title="No interior leads yet" description="Homeowner project inquiries routed to your studio appear here." />
-              ) : leads.map((lead, idx) => (
-                <div key={String(lead.id ?? idx)} className="rounded-lg border border-[var(--border)] p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{textOf(lead, 'title', 'projectName', 'homeownerName')}</span>
-                    <Badge>{textOf(lead, 'status')}</Badge>
-                  </div>
-                  <p className="text-xs text-[var(--muted-foreground)]">{textOf(lead, 'propertyType', 'scope', 'budget')}</p>
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+            {/* Left 7 cols: Project Leads & Site Visits */}
+            <div className="flex flex-col gap-6 xl:col-span-7">
+              <section className="flex flex-col gap-4 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-6 shadow-xs">
+                <div className="flex items-center justify-between border-b border-[#C3C6D7] pb-3">
+                  <h3 className="font-heading text-sm font-bold text-[#131B2E]">Project Leads</h3>
+                  <span className="text-xs text-[#434655] tabular-nums">{leads.length} total</span>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader><CardTitle>Site Visits ({siteVisits.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {siteVisits.length === 0 ? (
-                <EmptyState title="No scheduled site visits" description="Upcoming apartment inspections and consultations appear here." />
-              ) : siteVisits.map((visit, idx) => (
-                <div key={String(visit.id ?? idx)} className="rounded-lg border border-[var(--border)] p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{textOf(visit, 'projectTitle', 'flatNo', 'location')}</span>
-                    <Badge variant="success">{textOf(visit, 'status')}</Badge>
+                {leads.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-[#434655]">
+                    No interior leads yet. Homeowner project inquiries routed to your studio appear here.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {leads.map((lead, idx) => {
+                      const status = textOf(lead, 'status');
+                      return (
+                        <article
+                          key={String(lead.id ?? idx)}
+                          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FF] p-4"
+                        >
+                          <div className="flex flex-col gap-1">
+                            <h4 className="font-heading text-sm font-semibold text-[#131B2E]">
+                              {textOf(lead, 'title', 'projectName', 'homeownerName')}
+                            </h4>
+                            <p className="text-xs text-[#434655]">
+                              {textOf(lead, 'propertyType', 'scope', 'budget')}
+                            </p>
+                          </div>
+                          <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                        </article>
+                      );
+                    })}
                   </div>
-                  <p className="text-xs text-[var(--muted-foreground)]">{textOf(visit, 'scheduledAt', 'visitDate')}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+                )}
+              </section>
 
-          <Card className="lg:col-span-2">
-            <CardHeader><CardTitle>Studio Credentials ({credentials.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <form className="flex flex-wrap gap-2" onSubmit={(e) => void addCredential(e)}>
-                <Input required placeholder="Credential type (e.g. GST, RERA, ISO)" value={credType} onChange={(e) => setCredType(e.target.value)} className="min-w-48 flex-1" />
-                <Input required placeholder="Document / license number" value={credNumber} onChange={(e) => setCredNumber(e.target.value)} className="min-w-48 flex-1" />
-                <Button type="submit" size="sm" disabled={busy}>Submit credential</Button>
+              <section className="flex flex-col gap-4 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-6 shadow-xs">
+                <div className="flex items-center justify-between border-b border-[#C3C6D7] pb-3">
+                  <h3 className="font-heading text-sm font-bold text-[#131B2E]">Site Visits</h3>
+                  <span className="text-xs text-[#434655] tabular-nums">{siteVisits.length} scheduled</span>
+                </div>
+
+                {siteVisits.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-[#434655]">
+                    No scheduled site visits. Upcoming apartment inspections and consultations appear here.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {siteVisits.map((visit, idx) => {
+                      const status = textOf(visit, 'status');
+                      return (
+                        <article
+                          key={String(visit.id ?? idx)}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FF] p-4"
+                        >
+                          <div className="flex flex-col gap-1">
+                            <h4 className="font-heading text-xs font-semibold text-[#131B2E]">
+                              {textOf(visit, 'projectTitle', 'flatNo', 'location')}
+                            </h4>
+                            <p className="text-xs text-[#434655] tabular-nums">
+                              {textOf(visit, 'scheduledAt', 'visitDate')}
+                            </p>
+                          </div>
+                          <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right 5 cols: Studio Credentials + Submit Form */}
+            <section className="flex flex-col gap-5 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-6 shadow-xs xl:col-span-5">
+              <div className="border-b border-[#C3C6D7] pb-3">
+                <h3 className="font-heading text-sm font-bold text-[#131B2E]">
+                  Studio Credentials ({credentials.length})
+                </h3>
+                <p className="text-xs text-[#434655]">
+                  Submitted licenses and registration documents for interior work.
+                </p>
+              </div>
+
+              {credentials.length > 0 ? (
+                <div className="flex flex-col gap-2.5">
+                  {credentials.map((c, idx) => {
+                    const status = textOf(c, 'status') === '—' ? 'Pending' : textOf(c, 'status');
+                    return (
+                      <div
+                        key={String(c.id ?? idx)}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FF] p-3.5"
+                      >
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="truncate text-xs font-semibold text-[#131B2E]">
+                            {textOf(c, 'credentialType', 'type')}
+                          </span>
+                          <span className="truncate font-mono text-xs text-[#434655]">
+                            {textOf(c, 'documentNumber', 'reference')}
+                          </span>
+                        </div>
+                        <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-[#434655]">No credentials submitted yet.</p>
+              )}
+
+              <form
+                className="flex flex-col gap-4 border-t border-[#C3C6D7] pt-4"
+                onSubmit={(e) => void addCredential(e)}
+              >
+                <h4 className="font-heading text-xs font-semibold text-[#131B2E]">Submit New Credential</h4>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-[#131B2E]">Credential type</span>
+                  <input
+                    required
+                    placeholder="e.g., GST, RERA, ISO"
+                    className={fieldClass}
+                    value={credType}
+                    onChange={(e) => setCredType(e.target.value)}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-[#131B2E]">Document / license number</span>
+                  <input
+                    required
+                    placeholder="e.g., 29AABCK1234F1Z5"
+                    className={`${fieldClass} font-mono`}
+                    value={credNumber}
+                    onChange={(e) => setCredNumber(e.target.value)}
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                >
+                  <span>Submit Credential</span>
+                </button>
               </form>
-              {credentials.map((c, idx) => (
-                <div key={String(c.id ?? idx)} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3 text-sm">
-                  <span><strong>{textOf(c, 'credentialType', 'type')}</strong> · {textOf(c, 'documentNumber', 'reference')}</span>
-                  <Badge variant={textOf(c, 'status').toUpperCase() === 'APPROVED' ? 'success' : 'warning'}>{textOf(c, 'status') === '—' ? 'Pending' : textOf(c, 'status')}</Badge>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
+            </section>
+          </div>
         )
       ) : null}
 
       {!loading && tab === 'insta-help' ? (
         instaBookings.length === 0 ? (
-          <Card><CardContent className="p-6"><EmptyState title="No Insta-Help bookings" description="Instant on-demand service jobs assigned to you appear here." /></CardContent></Card>
+          <PortalEmptyState
+            icon="bolt"
+            title="No Insta-Help bookings"
+            description="Instant on-demand service jobs assigned to you appear here."
+          />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-4">
             {instaBookings.map((b, idx) => {
               const ref = textOf(b, 'bookingRef', 'reference', 'ref', 'id');
               const status = textOf(b, 'status').toUpperCase();
+              const isCompleted = status === 'COMPLETED';
+              const isCancelled = status === 'CANCELLED';
               return (
-                <Card key={String(ref || idx)}>
-                  <CardContent className="space-y-2.5 p-5 text-sm">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-semibold">{textOf(b, 'serviceName', 'category', 'title')}</h2>
-                      <Badge variant={status === 'COMPLETED' ? 'success' : 'warning'}>{status}</Badge>
+                <article
+                  key={String(ref || idx)}
+                  className="flex flex-wrap items-center justify-between gap-5 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs sm:p-6"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                      <span className="font-mono text-xs text-[#434655]">{ref}</span>
                     </div>
-                    <p className="text-xs text-[var(--muted-foreground)]">Ref: {ref} · {textOf(b, 'address', 'flatNo', 'scheduledSlot')}</p>
-                    {ref !== '—' && status !== 'COMPLETED' && status !== 'CANCELLED' ? (
-                      <div className="flex flex-wrap gap-2">
-                        {status !== 'IN_PROGRESS' ? (
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Job started.', () => api.put(`/v1/insta-help/bookings/${ref}/start`))}>
-                            Start job
-                          </Button>
-                        ) : null}
-                        <Button size="sm" disabled={busy} onClick={() => void runAction('Job marked completed.', () => api.put(`/v1/insta-help/bookings/${ref}/complete`))}>
-                          Complete job
-                        </Button>
-                      </div>
-                    ) : null}
-                  </CardContent>
-                </Card>
+                    <h3 className="font-heading text-sm font-semibold text-[#131B2E]">
+                      {textOf(b, 'serviceName', 'category', 'title')}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-[#434655]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MaterialIcon name="location_on" className="text-[16px]" />
+                        <span>{textOf(b, 'address', 'flatNo')}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <MaterialIcon name="schedule" className="text-[16px]" />
+                        <span>{textOf(b, 'scheduledSlot')}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {ref !== '—' && !isCompleted && !isCancelled ? (
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      {status !== 'IN_PROGRESS' ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction('Job started.', () => api.put(`/v1/insta-help/bookings/${ref}/start`))
+                          }
+                          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                        >
+                          <MaterialIcon name="play_arrow" className="text-[18px]" />
+                          <span>Start Job</span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction('Job marked completed.', () =>
+                            api.put(`/v1/insta-help/bookings/${ref}/complete`),
+                          )
+                        }
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#006247] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                      >
+                        <MaterialIcon name="check_circle" className="text-[18px]" />
+                        <span>Complete Job</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-medium text-[#434655]">No actions pending</span>
+                  )}
+                </article>
               );
             })}
           </div>
@@ -277,21 +447,33 @@ export default function ProviderInteriorsInstaHelpPage({
 
       {!loading && tab === 'requirements' ? (
         requirements.length === 0 ? (
-          <Card><CardContent className="p-6"><EmptyState title="No open requirements" description="Resident home-service RFQs and requirements appear here." /></CardContent></Card>
+          <PortalEmptyState
+            icon="assignment"
+            title="No open requirements"
+            description="Resident home-service RFQs and requirements appear here."
+          />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {requirements.map((r, idx) => (
-              <Card key={String(r.id ?? idx)}>
-                <CardContent className="space-y-2 p-5 text-sm">
+            {requirements.map((r, idx) => {
+              const status = textOf(r, 'status') === '—' ? 'Open' : textOf(r, 'status');
+              return (
+                <article
+                  key={String(r.id ?? idx)}
+                  className="flex flex-col gap-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs"
+                >
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-semibold">{textOf(r, 'title', 'category', 'serviceType')}</h2>
-                    <Badge>{textOf(r, 'status') === '—' ? 'Open' : textOf(r, 'status')}</Badge>
+                    <h3 className="font-heading text-sm font-semibold text-[#131B2E]">
+                      {textOf(r, 'title', 'category', 'serviceType')}
+                    </h3>
+                    <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
                   </div>
-                  {r.description ? <p className="text-[var(--muted-foreground)]">{String(r.description)}</p> : null}
-                  <p className="text-xs text-[var(--muted-foreground)]">Budget: {textOf(r, 'budget', 'estimatedBudget')}</p>
-                </CardContent>
-              </Card>
-            ))}
+                  {r.description ? <p className="text-xs leading-relaxed text-[#434655]">{String(r.description)}</p> : null}
+                  <div className="border-t border-[#C3C6D7] pt-3 text-xs text-[#434655] tabular-nums">
+                    Budget: <strong className="text-[#131B2E]">{textOf(r, 'budget', 'estimatedBudget')}</strong>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )
       ) : null}
