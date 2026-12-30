@@ -1,0 +1,24 @@
+name: Deploy portal to Production Lightsail
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-service-provider-prod-lightsail
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: manacommunityapp/mana-config/.github/workflows/reusable-deploy-portal-prod.yml@develop
+    with:
+      portal: service-provider
+      subdomain: partners
+    secrets: inherit
