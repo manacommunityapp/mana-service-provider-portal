@@ -54,9 +54,13 @@ function statusTone(status: string): StatusTone {
 export default function ProviderInteriorsInstaHelpPage({
   initialTab = 'interiors',
   hasProviderProfile = true,
+  providerId,
+  communityId,
 }: {
   initialTab?: ProviderExtTab;
   hasProviderProfile?: boolean;
+  providerId?: number | string;
+  communityId?: number | null;
 }) {
   const [tab, setTab] = useState<ProviderExtTab>(initialTab);
   const [leads, setLeads] = useState<AnyRec[]>([]);
@@ -67,6 +71,8 @@ export default function ProviderInteriorsInstaHelpPage({
 
   const [credType, setCredType] = useState('');
   const [credNumber, setCredNumber] = useState('');
+  const [credLevel, setCredLevel] = useState('CERTIFIED');
+  const [credFile, setCredFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
@@ -123,14 +129,27 @@ export default function ProviderInteriorsInstaHelpPage({
 
   async function addCredential(event: FormEvent) {
     event.preventDefault();
-    if (!credType.trim() || !credNumber.trim()) return;
+    if (!credType.trim() || !credNumber.trim() || !credFile || providerId == null || communityId == null) return;
+    const form = event.currentTarget as HTMLFormElement;
     await runAction('Credential submitted for review.', async () => {
+      // The reviewer needs the document itself, stored against this provider's own profile.
+      const formData = new FormData();
+      formData.append('file', credFile);
+      formData.append('request', new Blob(
+        [JSON.stringify({ module: 'INTERIORS', moduleId: String(providerId), communityId, subContext: 'credential' })],
+        { type: 'application/json' },
+      ));
+      const evidence = await api.request<{ id: string }>('POST', '/media/upload', { formData });
       await api.post('/service-platform/interiors/providers/me/credentials', {
         credentialType: credType.trim(),
-        documentNumber: credNumber.trim(),
+        credentialLevel: credLevel,
+        credentialNumber: credNumber.trim(),
+        evidenceMediaId: evidence.id,
       });
       setCredType('');
       setCredNumber('');
+      setCredFile(null);
+      form.reset();
     });
   }
 
@@ -354,9 +373,33 @@ export default function ProviderInteriorsInstaHelpPage({
                   />
                 </label>
 
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-[#131B2E]">Level</span>
+                  <select className={fieldClass} value={credLevel} onChange={(e) => setCredLevel(e.target.value)}>
+                    {['ENTRY', 'ASSOCIATE', 'LICENSED', 'CERTIFIED', 'PROFESSIONAL', 'SENIOR', 'MASTER'].map((level) => (
+                      <option key={level} value={level}>{level.charAt(0) + level.slice(1).toLowerCase()}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-[#131B2E]">Document (photo or PDF)</span>
+                  <input
+                    required
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="text-xs text-[#434655]"
+                    onChange={(e) => setCredFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+
+                {communityId == null ? (
+                  <p className="text-xs text-[#434655]">Choose a community workspace before submitting a credential.</p>
+                ) : null}
+
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || !credFile || providerId == null || communityId == null}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
                 >
                   <span>Submit Credential</span>

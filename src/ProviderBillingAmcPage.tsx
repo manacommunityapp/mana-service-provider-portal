@@ -15,6 +15,20 @@ import {
 } from './components/PortalUi';
 
 const ext = createPortalModulesApi(api);
+/** Payments to this person's own vendor account; none when they have no vendor account. */
+async function ownVendorPayments(): Promise<PortalRecord[]> {
+  try {
+    const page = await api.get<{ content?: PortalRecord[] } | PortalRecord[]>('/vendor/payments/mine?size=50');
+    return Array.isArray(page) ? page : (page.content ?? []);
+  } catch (cause) {
+    if ((cause as { status?: number }).status === 404) return [];
+    throw cause;
+  }
+}
+
+/** Kept for people the society has registered as a vendor. */
+const VENDOR_ONLY = ['invoices', 'work orders'];
+
 type ProviderTab = 'invoices' | 'amc-plans' | 'materials' | 'work-orders';
 
 const fieldClass =
@@ -56,6 +70,8 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
   const [materialCost, setMaterialCost] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [invoiceAmount, setInvoiceAmount] = useState('');
+  const [invoiceItem, setInvoiceItem] = useState('');
+  const [invoiceGstRate, setInvoiceGstRate] = useState('0');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -64,7 +80,7 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
       const [plans, parts, paid, orders, issued] = await Promise.all([
         loads.load('AMC plans', ext.listProviderAmcPlans(providerId), []),
         loads.load('materials', ext.listProviderMaterials(providerId), []),
-        loads.load('settlements', ext.listVendorPayments(), []),
+        loads.load('settlements', ownVendorPayments(), []),
         loads.load('work orders', ext.listVendorWorkOrders(), []),
         loads.load('invoices', ext.listVendorGstInvoices(), []),
       ]);
@@ -125,7 +141,10 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
         </FeedbackBanner>
       ) : null}
 
-      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
+      <LoadProblemsBanner
+        problems={{ ...problems, refused: problems.refused.filter((name) => !VENDOR_ONLY.includes(name)) }}
+        onRetry={() => void loadAll()}
+      />
 
       {/* 4 Summary Cards */}
       <section aria-label="Billing summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -169,13 +188,21 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
           { id: 'invoices', label: 'GST Invoices & Payments' },
           { id: 'amc-plans', label: 'AMC Service Plans' },
           { id: 'materials', label: 'Parts & Materials' },
-          { id: 'work-orders', label: 'Work Orders' },
+          ...(problems.refused.includes('work orders') ? [] : [{ id: 'work-orders' as const, label: 'Work Orders' }]),
         ]}
       />
 
       {loading ? <PortalLoadingSkeleton label="Loading provider billing and AMC" cards={2} /> : null}
 
-      {!loading && tab === 'invoices' ? (
+      {!loading && tab === 'invoices' && problems.refused.includes('invoices') ? (
+        <PortalEmptyState
+          icon="receipt_long"
+          title="GST invoices need a vendor account"
+          description="Ask your society office to register you as a vendor. You can then issue GST invoices here."
+        />
+      ) : null}
+
+      {!loading && tab === 'invoices' && !problems.refused.includes('invoices') ? (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
           <section className="flex flex-col gap-4 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-6 shadow-xs xl:col-span-4">
             <h3 className="font-heading text-sm font-bold text-[#131B2E]">Create GST Invoice</h3>
@@ -190,7 +217,23 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#131B2E]">Amount (INR)</span>
+                <span className="text-xs font-medium text-[#131B2E]">Work or item</span>
+                <input
+                  placeholder="e.g., AC service"
+                  maxLength={200}
+                  className={fieldClass}
+                  value={invoiceItem}
+                  onChange={(e) => setInvoiceItem(e.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-[#131B2E]">GST rate</span>
+                <select className={fieldClass} value={invoiceGstRate} onChange={(e) => setInvoiceGstRate(e.target.value)}>
+                  {['0', '0.25', '3', '5', '12', '18', '28'].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-[#131B2E]">Price before GST (INR)</span>
                 <input
                   type="number"
                   placeholder="1250"
@@ -201,13 +244,14 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
               </label>
               <button
                 type="button"
-                disabled={busy || !customerName.trim()}
+                disabled={busy || !customerName.trim() || !invoiceItem.trim() || !(Number(invoiceAmount) > 0)}
                 onClick={() =>
                   void runAction('GST invoice created.', async () => {
                     await ext.createVendorGstInvoice({
-                      customerName: customerName.trim(),
-                      totalAmount: Number(invoiceAmount) || 0,
+                      buyerName: customerName.trim(),
+                      lines: [{ description: invoiceItem.trim(), quantity: 1, rate: Number(invoiceAmount), gstRate: Number(invoiceGstRate) }],
                     });
+                    setInvoiceItem('');
                     setCustomerName('');
                     setInvoiceAmount('');
                   })
@@ -235,7 +279,7 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
             ) : (
               invoices.map((inv, idx) => {
                 const status = textOf(inv, 'status');
-                const isPaid = status.toUpperCase() === 'PAID';
+                const isPaid = ['PAID', 'CANCELLED'].includes(status.toUpperCase());
                 return (
                   <article
                     key={String(inv.id ?? idx)}
@@ -249,12 +293,12 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                         <StatusBadge tone={billingTone(status)}>{status}</StatusBadge>
                       </div>
                       <h4 className="font-heading text-sm font-semibold text-[#131B2E]">
-                        {textOf(inv, 'customerName', 'invoiceNumber')}
+                        {textOf(inv, 'buyerName', 'invoiceNumber')}
                       </h4>
                     </div>
                     <div className="flex items-center gap-4">
                       <span className="font-heading text-sm font-bold text-[#131B2E] tabular-nums">
-                        ₹{textOf(inv, 'totalAmount', 'amount')}
+                        ₹{textOf(inv, 'grandTotal', 'totalAmount')}
                       </span>
                       {!isPaid ? (
                         <button
@@ -379,8 +423,10 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                   void runAction('Material saved.', async () => {
                     await ext.createProviderMaterial({
                       providerId,
-                      name: materialName.trim(),
-                      unitCost: Number(materialCost) || 0,
+                      itemName: materialName.trim(),
+                      unitPrice: Number(materialCost) || 0,
+                      unitOfMeasure: 'PIECE',
+                      active: true,
                     });
                     setMaterialName('');
                     setMaterialCost('');
@@ -406,9 +452,9 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                   key={String(m.id ?? idx)}
                   className="flex items-center justify-between gap-4 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-5 shadow-xs"
                 >
-                  <h4 className="font-heading text-sm font-semibold text-[#131B2E]">{textOf(m, 'name')}</h4>
+                  <h4 className="font-heading text-sm font-semibold text-[#131B2E]">{textOf(m, 'itemName', 'name')}</h4>
                   <span className="font-heading text-sm font-bold text-[#131B2E] tabular-nums">
-                    ₹{textOf(m, 'unitCost', 'price')}
+                    ₹{textOf(m, 'unitPrice')}
                   </span>
                 </article>
               ))

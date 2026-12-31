@@ -371,7 +371,7 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
         ) : activeItemId === 'technicians' ? (
           <WorkforcePage />
         ) : activeItemId === 'interiors' ? (
-          <ProviderInteriorsInstaHelpPage initialTab="interiors" hasProviderProfile={Boolean(selectedProfile)} />
+          <ProviderInteriorsInstaHelpPage initialTab="interiors" hasProviderProfile={Boolean(selectedProfile)} providerId={selectedProfile?.id} communityId={selectedProfile?.communityId ?? user.communityId} />
         ) : activeItemId === 'insta-help' ? (
           <ProviderInteriorsInstaHelpPage initialTab="insta-help" hasProviderProfile={Boolean(selectedProfile)} />
         ) : activeItemId === 'invoices' ? (
