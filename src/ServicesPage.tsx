@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { NodControlPanel } from '@manacommunityapp/ui-kit';
 import {
   createAutomationApi,
+  createNodApi,
   createServiceProviderApi,
+  NOD_PORTAL_PROFILES,
   type CreateProviderOfferingRequest,
   type ProviderServiceOffering,
   type ServiceCategorySummary,
@@ -20,6 +23,8 @@ import {
 
 const providerApi = createServiceProviderApi(api);
 const automationApi = createAutomationApi();
+const nodApi = createNodApi({ portal: 'service-provider' });
+const nodProfile = NOD_PORTAL_PROFILES['service-provider'];
 
 type OfferingForm = {
   categoryId: string;
@@ -666,6 +671,15 @@ export default function ServicesPage({
           )}
         </>
       )}
+
+      <NodControlPanel
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        defaultWorkflow={nodProfile.defaultWorkflows[0]}
+        guardrails={nodProfile.guardrails}
+      />
     </div>
   );
 }
