@@ -21,8 +21,8 @@ importers:
         specifier: ^0.1.8
         version: 0.1.8
       '@manacommunityapp/ui-kit':
-        specifier: ^0.1.22
-        version: 0.1.22(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.1.23
+        version: 0.1.23(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.2.5
         version: 19.3.1
@@ -91,8 +91,8 @@ packages:
   '@manacommunityapp/types@0.1.8':
     resolution: {integrity: sha512-n+dExUApaupiWMH5gmH1SCMl5yqiZaj7KWu8YaLAqBK6Kbe08BACMdapC152lqgu7bXQrr5kIgdL1Hwo00frog==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/types/0.1.8/00921a4a871dd8b0a90b251487a277a3b66e844e}
 
-  '@manacommunityapp/ui-kit@0.1.22':
-    resolution: {integrity: sha512-rWAwko3QereGaJuz6QueM+QaQ0Fh+j3TPTKt1Z8u7WzK3wGAw6cTToX4Md4xau/5VfF2TqmYBKvxFGwd6xC6sg==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/ui-kit/0.1.22/5f33728361f919f8b8904b0b51576ba7192d5acb}
+  '@manacommunityapp/ui-kit@0.1.23':
+    resolution: {integrity: sha512-kbf7BM+ea11hFAaYf2lukqJAeXvSrGQAQJQhla47Aox7fwJoJiTrUR24tMY6xhqXDBPG3/BuNhqTPF/JqP6Kag==, tarball: https://npm.pkg.github.com/download/@manacommunityapp/ui-kit/0.1.23/3c549163729bb8ff20f6d08059af5c3526fba905}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -576,7 +576,7 @@ snapshots:
 
   '@manacommunityapp/types@0.1.8': {}
 
-  '@manacommunityapp/ui-kit@0.1.22(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@manacommunityapp/ui-kit@0.1.23(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
