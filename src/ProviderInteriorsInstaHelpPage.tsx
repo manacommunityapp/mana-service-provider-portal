@@ -75,6 +75,10 @@ export default function ProviderInteriorsInstaHelpPage({
   const [credNumber, setCredNumber] = useState('');
   const [credLevel, setCredLevel] = useState('CERTIFIED');
   const [credFile, setCredFile] = useState<File | null>(null);
+  const [quoteProjectId, setQuoteProjectId] = useState<string | null>(null);
+  const [quoteAmount, setQuoteAmount] = useState('');
+  const [quoteDays, setQuoteDays] = useState('30');
+  const [quoteNotes, setQuoteNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
@@ -263,20 +267,64 @@ export default function ProviderInteriorsInstaHelpPage({
                   <div className="flex flex-col gap-3">
                     {leads.map((lead, idx) => {
                       const status = textOf(lead, 'status');
+                      const leadId = lead.id != null ? String(lead.id) : null;
                       return (
                         <article
                           key={String(lead.id ?? idx)}
-                          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FF] p-4"
+                          className="space-y-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FF] p-4"
                         >
-                          <div className="flex flex-col gap-1">
-                            <h4 className="font-heading text-sm font-semibold text-[#131B2E]">
-                              {textOf(lead, 'title', 'projectName', 'homeownerName')}
-                            </h4>
-                            <p className="text-xs text-[#434655]">
-                              {textOf(lead, 'propertyType', 'scope', 'budget')}
-                            </p>
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex flex-col gap-1">
+                              <h4 className="font-heading text-sm font-semibold text-[#131B2E]">
+                                {textOf(lead, 'title', 'projectName', 'homeownerName')}
+                              </h4>
+                              <p className="text-xs text-[#434655]">
+                                {textOf(lead, 'propertyType', 'scope', 'budget')}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                              {leadId ? (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setQuoteProjectId(quoteProjectId === leadId ? null : leadId);
+                                    setQuoteAmount('');
+                                    setQuoteDays('30');
+                                    setQuoteNotes('');
+                                  }}
+                                  className="rounded-md border border-[#C3C6D7] bg-white px-2.5 py-1 text-xs font-semibold text-[#131B2E] hover:bg-[#FAF8FF] disabled:opacity-50"
+                                >
+                                  {quoteProjectId === leadId ? 'Close quote' : 'Submit quote'}
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
-                          <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                          {quoteProjectId === leadId ? (
+                            <form
+                              className="grid gap-2 border-t border-[#C3C6D7] pt-3 sm:grid-cols-3"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (!(Number(quoteAmount) >= 1) || !(Number(quoteDays) >= 1)) return;
+                                void runAction('Quote submitted.', async () => {
+                                  await api.post(`/service-platform/interiors/projects/${leadId}/quotes`, {
+                                    quotedAmount: Number(quoteAmount),
+                                    estimatedDurationDays: Number(quoteDays),
+                                    notes: quoteNotes.trim() || undefined,
+                                  });
+                                  setQuoteProjectId(null);
+                                });
+                              }}
+                            >
+                              <input type="number" min={1} step="0.01" required placeholder="Amount (INR)" className={fieldClass} value={quoteAmount} onChange={(e) => setQuoteAmount(e.target.value)} />
+                              <input type="number" min={1} required placeholder="Duration (days)" className={fieldClass} value={quoteDays} onChange={(e) => setQuoteDays(e.target.value)} />
+                              <div className="flex gap-2">
+                                <input placeholder="Quote notes" maxLength={500} className={fieldClass} value={quoteNotes} onChange={(e) => setQuoteNotes(e.target.value)} />
+                                <button type="submit" disabled={busy} className="shrink-0 rounded-lg bg-[#004AC6] px-3 text-xs font-semibold text-white disabled:opacity-50">Send</button>
+                              </div>
+                            </form>
+                          ) : null}
                         </article>
                       );
                     })}
@@ -298,6 +346,7 @@ export default function ProviderInteriorsInstaHelpPage({
                   <div className="flex flex-col gap-3">
                     {siteVisits.map((visit, idx) => {
                       const status = textOf(visit, 'status');
+                      const doneVisit = status === 'COMPLETED' || status === 'CANCELLED';
                       return (
                         <article
                           key={String(visit.id ?? idx)}
@@ -305,13 +354,37 @@ export default function ProviderInteriorsInstaHelpPage({
                         >
                           <div className="flex flex-col gap-1">
                             <h4 className="font-heading text-xs font-semibold text-[#131B2E]">
-                              {textOf(visit, 'projectTitle', 'flatNo', 'location')}
+                              {textOf(visit, 'projectTitle', 'flatNo', 'location', 'timeSlot')}
                             </h4>
                             <p className="text-xs text-[#434655] tabular-nums">
-                              {textOf(visit, 'scheduledAt', 'visitDate')}
+                              {textOf(visit, 'scheduledDate', 'scheduledAt', 'visitDate')}
                             </p>
                           </div>
-                          <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge tone={statusTone(status)}>{status}</StatusBadge>
+                            {visit.id != null && visit.projectId != null && !doneVisit ? (
+                              <>
+                                {status !== 'CONFIRMED' ? (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void runAction('Site visit confirmed.', () => api.patch(`/service-platform/interiors/projects/${String(visit.projectId)}/site-visits/${String(visit.id)}`, { status: 'CONFIRMED' }))}
+                                    className="rounded-md border border-[#C3C6D7] bg-white px-2.5 py-1 text-xs font-semibold text-[#131B2E] hover:bg-[#FAF8FF] disabled:opacity-50"
+                                  >
+                                    Confirm
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void runAction('Site visit completed.', () => api.patch(`/service-platform/interiors/projects/${String(visit.projectId)}/site-visits/${String(visit.id)}`, { status: 'COMPLETED' }))}
+                                  className="rounded-md bg-[#004AC6] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                                >
+                                  Complete
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
                         </article>
                       );
                     })}

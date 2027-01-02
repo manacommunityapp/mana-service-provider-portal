@@ -68,10 +68,11 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
   const [planPrice, setPlanPrice] = useState('');
   const [materialName, setMaterialName] = useState('');
   const [materialCost, setMaterialCost] = useState('');
+  const [materialUnit, setMaterialUnit] = useState('PIECE');
   const [customerName, setCustomerName] = useState('');
-  const [invoiceAmount, setInvoiceAmount] = useState('');
-  const [invoiceItem, setInvoiceItem] = useState('');
-  const [invoiceGstRate, setInvoiceGstRate] = useState('0');
+  const [invoiceLines, setInvoiceLines] = useState<Array<{ description: string; quantity: string; rate: string; gstRate: string }>>([
+    { description: '', quantity: '1', rate: '', gstRate: '18' },
+  ]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -216,44 +217,95 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                   onChange={(e) => setCustomerName(e.target.value)}
                 />
               </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#131B2E]">Work or item</span>
-                <input
-                  placeholder="e.g., AC service"
-                  maxLength={200}
-                  className={fieldClass}
-                  value={invoiceItem}
-                  onChange={(e) => setInvoiceItem(e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#131B2E]">GST rate</span>
-                <select className={fieldClass} value={invoiceGstRate} onChange={(e) => setInvoiceGstRate(e.target.value)}>
-                  {['0', '0.25', '3', '5', '12', '18', '28'].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[#131B2E]">Price before GST (INR)</span>
-                <input
-                  type="number"
-                  placeholder="1250"
-                  className={`${fieldClass} tabular-nums`}
-                  value={invoiceAmount}
-                  onChange={(e) => setInvoiceAmount(e.target.value)}
-                />
-              </label>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#131B2E]">Line items</span>
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-[#004AC6] hover:underline"
+                    onClick={() => setInvoiceLines((prev) => [...prev, { description: '', quantity: '1', rate: '', gstRate: '18' }])}
+                  >
+                    + Add line
+                  </button>
+                </div>
+                {invoiceLines.map((line, lineIdx) => (
+                  <div key={lineIdx} className="space-y-2 rounded-lg border border-[#DCE2F2] bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#434655]">Item #{lineIdx + 1}</span>
+                      {invoiceLines.length > 1 ? (
+                        <button
+                          type="button"
+                          className="text-[11px] font-medium text-[#B91C1C] hover:underline"
+                          onClick={() => setInvoiceLines((prev) => prev.filter((_, i) => i !== lineIdx))}
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                    <input
+                      placeholder="Work or item description"
+                      maxLength={200}
+                      className={fieldClass}
+                      value={line.description}
+                      onChange={(e) => setInvoiceLines((prev) => prev.map((row, i) => (i === lineIdx ? { ...row, description: e.target.value } : row)))}
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-[#434655]">Qty</span>
+                        <input
+                          type="number"
+                          min={1}
+                          className={`${fieldClass} tabular-nums`}
+                          value={line.quantity}
+                          onChange={(e) => setInvoiceLines((prev) => prev.map((row, i) => (i === lineIdx ? { ...row, quantity: e.target.value } : row)))}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-[#434655]">Rate (INR)</span>
+                        <input
+                          type="number"
+                          min={0.01}
+                          step="0.01"
+                          placeholder="1250"
+                          className={`${fieldClass} tabular-nums`}
+                          value={line.rate}
+                          onChange={(e) => setInvoiceLines((prev) => prev.map((row, i) => (i === lineIdx ? { ...row, rate: e.target.value } : row)))}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-[#434655]">GST %</span>
+                        <select
+                          className={fieldClass}
+                          value={line.gstRate}
+                          onChange={(e) => setInvoiceLines((prev) => prev.map((row, i) => (i === lineIdx ? { ...row, gstRate: e.target.value } : row)))}
+                        >
+                          {['0', '0.25', '3', '5', '12', '18', '28'].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
               <button
                 type="button"
-                disabled={busy || !customerName.trim() || !invoiceItem.trim() || !(Number(invoiceAmount) > 0)}
+                disabled={
+                  busy ||
+                  !customerName.trim() ||
+                  invoiceLines.some((l) => !l.description.trim() || !(Number(l.quantity) > 0) || !(Number(l.rate) > 0))
+                }
                 onClick={() =>
                   void runAction('GST invoice created.', async () => {
                     await ext.createVendorGstInvoice({
                       buyerName: customerName.trim(),
-                      lines: [{ description: invoiceItem.trim(), quantity: 1, rate: Number(invoiceAmount), gstRate: Number(invoiceGstRate) }],
+                      lines: invoiceLines.map((l) => ({
+                        description: l.description.trim(),
+                        quantity: Number(l.quantity) || 1,
+                        rate: Number(l.rate),
+                        gstRate: Number(l.gstRate),
+                      })),
                     });
-                    setInvoiceItem('');
                     setCustomerName('');
-                    setInvoiceAmount('');
+                    setInvoiceLines([{ description: '', quantity: '1', rate: '', gstRate: '18' }]);
                   })
                 }
                 className="inline-flex h-10 items-center justify-center rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
@@ -301,19 +353,34 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                         ₹{textOf(inv, 'grandTotal', 'totalAmount')}
                       </span>
                       {!isPaid ? (
-                        <button
-                          type="button"
-                          disabled={busy || inv.id == null}
-                          onClick={() =>
-                            inv.id != null &&
-                            void runAction('Invoice marked paid.', () =>
-                              ext.markVendorGstInvoicePaid(String(inv.id)),
-                            )
-                          }
-                          className="inline-flex h-10 items-center justify-center rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
-                        >
-                          Mark Paid
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy || inv.id == null}
+                            onClick={() =>
+                              inv.id != null &&
+                              void runAction('Invoice marked paid.', () =>
+                                ext.markVendorGstInvoicePaid(String(inv.id)),
+                              )
+                            }
+                            className="inline-flex h-10 items-center justify-center rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                          >
+                            Mark Paid
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy || inv.id == null}
+                            onClick={() =>
+                              inv.id != null &&
+                              void runAction('Invoice cancelled.', () =>
+                                api.post(`/vendor/gst/invoices/${String(inv.id)}/cancel`, { reason: 'Cancelled by service provider' }),
+                              )
+                            }
+                            className="inline-flex h-10 items-center justify-center rounded-lg border border-[#C3C6D7] bg-white px-3 text-xs font-semibold text-[#131B2E] hover:bg-[#F2F3FF] disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                        </>
                       ) : null}
                     </div>
                   </article>
@@ -417,6 +484,14 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                   onChange={(e) => setMaterialCost(e.target.value)}
                 />
               </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-[#131B2E]">Unit of measure</span>
+                <select className={fieldClass} value={materialUnit} onChange={(e) => setMaterialUnit(e.target.value)}>
+                  {['PIECE', 'METER', 'LITRE', 'KG', 'BOX', 'SET'].map((unit) => (
+                    <option key={unit} value={unit}>{unit}</option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 disabled={busy || !materialName.trim()}
@@ -426,7 +501,7 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                       providerId,
                       itemName: materialName.trim(),
                       unitPrice: Number(materialCost) || 0,
-                      unitOfMeasure: 'PIECE',
+                      unitOfMeasure: materialUnit,
                       active: true,
                     });
                     setMaterialName('');
