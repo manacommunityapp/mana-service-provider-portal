@@ -303,10 +303,11 @@ export default function ProviderBillingAmcPage({ providerId }: { providerId: num
                       {!isPaid ? (
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || inv.id == null}
                           onClick={() =>
+                            inv.id != null &&
                             void runAction('Invoice marked paid.', () =>
-                              ext.markVendorGstInvoicePaid(String(inv.id ?? idx)),
+                              ext.markVendorGstInvoicePaid(String(inv.id)),
                             )
                           }
                           className="inline-flex h-10 items-center justify-center rounded-lg bg-[#004AC6] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"

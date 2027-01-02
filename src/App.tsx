@@ -390,6 +390,11 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
           />
         ) : activeItemId === 'technicians' ? (
           <WorkforcePage />
+        ) : !hasSelectedWorkspace ? (
+          <PortalErrorState
+            title="Select a provider workspace"
+            message="Choose one of your registered community workspaces from the workspace selector in the header to continue."
+          />
         ) : activeItemId === 'interiors' ? (
           <ProviderInteriorsInstaHelpPage initialTab="interiors" hasProviderProfile={Boolean(selectedProfile)} providerId={selectedProfile?.id} communityId={selectedProfile?.communityId ?? user.communityId} />
         ) : activeItemId === 'insta-help' ? (
@@ -400,11 +405,6 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
           ) : (
             registrationRequired
           )
-        ) : !hasSelectedWorkspace ? (
-          <PortalErrorState
-            title="Select a provider workspace"
-            message="Choose one of your registered community workspaces from the workspace selector in the header to continue."
-          />
         ) : activeItemId === 'services' ? (
           <ServicesPage
             key={selected}

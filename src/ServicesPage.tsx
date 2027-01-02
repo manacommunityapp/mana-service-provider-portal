@@ -208,7 +208,7 @@ export default function ServicesPage({
 
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mutation.current || loading || loadFailed || profile || communityId == null) return;
+    if (mutation.current || loading || loadFailed || profile) return;
     mutation.current = true;
     setSaving(true);
     setError('');
@@ -377,7 +377,7 @@ export default function ServicesPage({
             <div className="sm:col-span-2 flex justify-end pt-2">
               <button
                 type="submit"
-                disabled={saving || communityId == null}
+                disabled={saving}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#004AC6] px-5 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <MaterialIcon name="person_add" className="text-[18px]" />
@@ -405,7 +405,7 @@ export default function ServicesPage({
                 </div>
                 <p className="text-xs text-[#434655]">
                   {profile.providerType || 'Provider'} ·{' '}
-                  {profile.communityName || `Community ${profile.communityId ?? communityId ?? 'not selected'}`}
+                  {profile.communityName || ((profile.communityId ?? communityId) != null ? `Community ${profile.communityId ?? communityId}` : 'Independent (Global)')}
                 </p>
               </div>
             </div>
