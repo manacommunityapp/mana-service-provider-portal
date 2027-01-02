@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { NodControlPanel } from '@manacommunityapp/ui-kit';
+import { Modal, NodControlPanel } from '@manacommunityapp/ui-kit';
 import {
   createAutomationApi,
   createNodApi,
@@ -187,9 +187,17 @@ export default function ServicesPage({
     }
   }
 
-  async function deleteOffering(offering: ProviderServiceOffering) {
+  const [pendingDeleteOffering, setPendingDeleteOffering] = useState<ProviderServiceOffering | null>(null);
+
+  function deleteOffering(offering: ProviderServiceOffering) {
     if (mutation.current || loadFailed || loading || profile?.verificationStatus !== 'VERIFIED') return;
-    if (!window.confirm(`Remove “${offering.title}” from your service catalog?`)) return;
+    setPendingDeleteOffering(offering);
+  }
+
+  async function confirmDeleteOffering() {
+    const offering = pendingDeleteOffering;
+    if (!offering || mutation.current || loadFailed || loading || profile?.verificationStatus !== 'VERIFIED') return;
+    setPendingDeleteOffering(null);
     mutation.current = true;
     setDeletingId(offering.id);
     setError('');
@@ -680,6 +688,36 @@ export default function ServicesPage({
         defaultWorkflow={nodProfile.defaultWorkflows[0]}
         guardrails={nodProfile.guardrails}
       />
+
+      <Modal
+        open={Boolean(pendingDeleteOffering)}
+        onClose={() => { if (!deletingId) setPendingDeleteOffering(null); }}
+        title="Remove service offering"
+        description={pendingDeleteOffering ? `Remove “${pendingDeleteOffering.title}” from your service catalog?` : undefined}
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingId !== null}
+              onClick={() => setPendingDeleteOffering(null)}
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-[#C3C6D7] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#131B2E] hover:bg-[#F2F3FF]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deletingId !== null}
+              onClick={() => void confirmDeleteOffering()}
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-[#BA1A1A] px-3 text-xs font-semibold text-white hover:bg-[#93000A] disabled:opacity-50"
+            >
+              Remove
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[#434655]">Residents will no longer see this offering when booking services.</p>
+      </Modal>
     </div>
   );
 }

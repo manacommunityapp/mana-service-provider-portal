@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from './lib/api';
+import { findLoadProblems, NO_PROBLEMS, type LoadProblems } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import {
   FeedbackBanner,
   MaterialIcon,
@@ -76,6 +78,7 @@ export default function ProviderInteriorsInstaHelpPage({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+  const [problems, setProblems] = useState<LoadProblems>(NO_PROBLEMS);
 
   useEffect(() => {
     setTab(initialTab);
@@ -101,10 +104,17 @@ export default function ProviderInteriorsInstaHelpPage({
       if (lRes?.status === 'fulfilled') setLeads(asList(lRes.value));
       if (svRes?.status === 'fulfilled') setSiteVisits(asList(svRes.value));
       if (crRes?.status === 'fulfilled') setCredentials(asList(crRes.value));
+      setProblems(
+        findLoadProblems(
+          ['Insta-Help bookings', 'open requirements', 'interior leads', 'site visits', 'credentials'],
+          [ihRes, rqRes, lRes, svRes, crRes],
+        ),
+      );
     } else {
       setLeads([]);
       setSiteVisits([]);
       setCredentials([]);
+      setProblems(findLoadProblems(['Insta-Help bookings', 'open requirements'], [ihRes, rqRes]));
     }
     setLoading(false);
   }, [hasProviderProfile]);
@@ -184,6 +194,8 @@ export default function ProviderInteriorsInstaHelpPage({
           {notice.text}
         </FeedbackBanner>
       ) : null}
+
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
 
       {/* 4 Summary Count Cards */}
       <section aria-label="Pipeline counts" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
