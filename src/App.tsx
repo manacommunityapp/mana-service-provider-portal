@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createServiceProviderApi, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AuthPanel, MyAccessView, PortalAnalyticsHubView } from '@manacommunityapp/ui-kit';
+import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createNodApi, createServiceProviderApi, listPortalNodModules, NOD_PORTAL_PROFILES, resolveNodModuleContext, ManaApiError, type ServiceProviderProfile, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AuthPanel, MyAccessView, NodModuleDrawerButton, PortalAnalyticsHubView } from '@manacommunityapp/ui-kit';
 import { api, onUnauthorized } from './lib/api';
 import { PortalShell, type PortalNavGroup, type PortalNavItem } from './components/PortalShell';
 import { MaterialIcon, PortalErrorState, StatusBadge } from './components/PortalUi';
@@ -20,6 +20,9 @@ const auth = createAuthApi(api);
 const myAccess = createMyAccessApi(api);
 const analyticsApi = createAnalyticsHubApi(api);
 const providerApi = createServiceProviderApi(api);
+const nodApi = createNodApi(api);
+const nodProfile = NOD_PORTAL_PROFILES[portalId];
+const nodModules = listPortalNodModules(portalId);
 const accessRule = getPortalAccessRule(portalId);
 
 const navGroups: readonly PortalNavGroup[] = [
@@ -367,6 +370,23 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
             onNavigate={(href) => setPathname(href)}
             title="Service Provider Analytics"
             description="Work order performance, fulfillment metrics, and personal workspace insights."
+            filterModules={(list) => {
+              const preferred = list.filter((m) => ['partner-workspace', 'home-services', 'interiors', 'my-work'].includes(m.key));
+              return preferred.length > 0 ? preferred : list;
+            }}
+            resolveLink={(link) => {
+              if (!link) return null;
+              const p = link.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+              if (p === '/home-services' || p === '/home-services/admin' || p === '/daily-help' || p === '/pets' || p === '/vehicle-care') return '/services';
+              if (p === '/home-services/requirements' || p === '/home-services/reviews') return '/requests';
+              if (p === '/vendor-admin/work-orders' || p === '/home-services/reports') return '/work-orders';
+              if (p.startsWith('/services/interiors')) return '/interiors';
+              if (p.startsWith('/services/insta-help')) return '/insta-help';
+              if (p === '/services/admin') return '/services';
+              if (p === '/workforce' || p.startsWith('/staff')) return '/workforce';
+              if (p === '/finance' || p === '/payments' || p === '/bookings') return '/invoices';
+              return null;
+            }}
           />
         ) : activeItemId === 'technicians' ? (
           <WorkforcePage />
@@ -639,6 +659,17 @@ function ProviderWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogou
           </div>
         )}
       </Fragment>
+      <NodModuleDrawerButton
+        variant="floating"
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        activeModule={resolveNodModuleContext(portalId, pathname)}
+        modules={nodModules}
+        reviewerName={user.fullName || user.email}
+        guardrails={nodProfile.guardrails}
+      />
     </PortalShell>
   );
 }

@@ -2,6 +2,7 @@
   "scripts": {
     "type-check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "test": "node --test scripts/provider-paging.test.mjs && node --experimental-strip-types --test tests/nod-modules.test.ts",
     "dev": "vite",
     "preview": "vite preview",
     "test:provider": "node --test scripts/provider-paging.test.mjs"
@@ -22,10 +23,10 @@
   "dependencies": {
     "react-dom": "^19.2.5",
     "@manacommunityapp/types": "^0.1.8",
-    "@manacommunityapp/api-sdk": "^0.1.24",
+    "@manacommunityapp/api-sdk": "^0.1.25",
     "@manacommunityapp/config": "^0.1.2",
     "react": "^19.2.5",
-    "@manacommunityapp/ui-kit": "^0.1.21",
+    "@manacommunityapp/ui-kit": "^0.1.22",
     "@manacommunityapp/auth-sdk": "^0.1.7"
   }
 }
